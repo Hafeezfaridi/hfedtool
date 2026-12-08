@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thermodynamics Arcade</title>
+<style>
+:root{--bg:#0f1420;--card:#182033;--ink:#e8edf7;--mut:#9fb0cc;--acc:#ffb84d;--ok:#3ddc97;--bad:#ff6b6b;--bl:#4da3ff;--line:#2b3a58}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0 auto;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;padding:12px;max-width:900px}
+h1{font-size:1.45rem;margin:.2em 0}h2{font-size:1.12rem;margin:.2em 0 .4em}
+.sub,.muted{color:var(--mut);font-size:.9rem}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+button,select{min-height:42px;font:inherit;border-radius:10px;border:1px solid var(--line);background:#22304d;color:var(--ink);padding:6px 12px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+select{max-width:100%}
+#tabs button{padding:6px 10px;font-size:.9rem}
+#tabs button.on{background:var(--acc);color:#1a1200;font-weight:700;border-color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+canvas{width:100%;height:auto;display:block;background:#0b101b;border-radius:10px}
+label{display:block;margin:6px 0;font-size:.92rem}
+input[type=range]{width:100%;min-height:34px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.law{background:#2a2410;border-left:4px solid var(--acc);padding:6px 10px;border-radius:6px;font-size:.92rem;margin:6px 0}
+.read{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin:8px 0}
+.read div{background:#101830;border-radius:8px;padding:6px 8px;font-size:.82rem;color:var(--mut)}
+.read b{display:block;font-size:1.02rem;color:var(--ink)}
+.opts button{display:block;width:100%;text-align:left;margin:6px 0}
+.opts button.right{background:#1c5a40;border-color:var(--ok)}
+.opts button.wrong{background:#5a1f26;border-color:var(--bad)}
+.bar{height:8px;background:#0b101b;border-radius:5px;overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.task{font-weight:600;margin:8px 0}
+.fb{margin:8px 0}
+.game{border-color:#5a4a1e}
+details{font-size:.85rem;color:var(--mut);margin-top:6px}
+</style></head><body>
+<h1>🔥 Thermodynamics Arcade</h1>
+<p class="sub" style="margin:0 0 6px"><b>Hafeez Faridi, PhD</b></p>
+<p class="sub">Six labs, six games: explore the laws of energy, heat and entropy, then test yourself. Every game has 5 rounds and 3 levels.</p>
+<nav id="tabs">
+<button data-t="t0" class="on">🌡️ 0 Heat flow</button>
+<button data-t="t1">🔧 1 Energy</button>
+<button data-t="t2">⚙️ 2 Engines</button>
+<button data-t="t3">🎲 2 Entropy</button>
+<button data-t="t4">❄️ 3 Absolute 0</button>
+<button data-t="t5">⚖️ Gibbs</button>
+</nav>
+<main>
+
+<!-- ============ TAB 0 ============ -->
+<section id="t0">
+<div class="card"><h2>🌡️ Heat flow &amp; thermal equilibrium</h2>
+<div class="law"><b>Zeroth Law:</b> if A and B are each in thermal equilibrium with C (a thermometer), then A and B are in equilibrium with each other. Heat flows from hot to cold until the temperatures match.</div>
+<canvas id="c0"></canvas>
+<div class="grid2">
+<div><b>Block A</b>
+<label>Material <select id="a_mat"></select></label>
+<label>Mass: <span id="a_mv"></span> kg<input type="range" id="a_m" min="1" max="10" step="1" value="2"></label>
+<label>Start temperature: <span id="a_tv"></span> °C<input type="range" id="a_t" min="0" max="100" step="5" value="80"></label></div>
+<div><b>Block B</b>
+<label>Material <select id="b_mat"></select></label>
+<label>Mass: <span id="b_mv"></span> kg<input type="range" id="b_m" min="1" max="10" step="1" value="2"></label>
+<label>Start temperature: <span id="b_tv"></span> °C<input type="range" id="b_t" min="0" max="100" step="5" value="20"></label></div>
+</div>
+<div class="row"><button id="run0">▶ Let heat flow</button><button id="rst0">↺ Reset</button></div>
+<div class="read" id="r0"></div>
+<details><summary>Model notes</summary>Isolated system, no heat lost to the room. Heat capacity of each block is C = m·c (c in kJ/kg·K: water 4.18, aluminum 0.90, copper 0.385, iron 0.449). Final temperature T<sub>f</sub> = (C<sub>A</sub>T<sub>A</sub> + C<sub>B</sub>T<sub>B</sub>)/(C<sub>A</sub> + C<sub>B</sub>). The 5-second animation is time-compressed; real blocks take longer.</details>
+</div>
+<div class="card game" data-g="g0"></div>
+</section>
+
+<!-- ============ TAB 1 ============ -->
+<section id="t1" hidden>
+<div class="card"><h2>🔧 Energy bookkeeping in a piston</h2>
+<div class="law"><b>First Law:</b> energy is conserved. ΔU = Q − W, where Q is heat <i>into</i> the gas and W is work done <i>by</i> the gas. 0.4 mol of a monatomic ideal gas starts at 100 kPa, 10 L, 300 K (U = 1500 J).</div>
+<canvas id="c1"></canvas>
+<div class="grid2">
+<label>Process <select id="p_kind"><option value="isochoric">Isochoric (V constant, heat it)</option><option value="isobaric" selected>Isobaric (P constant, expand)</option><option value="isothermal">Isothermal (T constant, expand)</option><option value="adiabatic">Adiabatic (no heat, expand)</option></select></label>
+<label>Size of change: <span id="p_sv"></span><input type="range" id="p_s" min="1" max="10" step="1" value="5"></label>
+</div>
+<div class="row"><button id="run1">▶ Run process</button><button id="rst1">↺ Reset</button></div>
+<div class="read" id="r1"></div>
+<details><summary>Model notes</summary>Size n means the volume (or, for isochoric, the temperature) grows by n × 10 %. U = 1.5·nRT. Isobaric W = PΔV; isothermal W = nRT ln(V₂/V₁); adiabatic PV<super>5/3</super> = constant and Q = 0. Q is computed as ΔU + W.</details>
+</div>
+<div class="card game" data-g="g1"></div>
+</section>
+
+<!-- ============ TAB 2 ============ -->
+<section id="t2" hidden>
+<div class="card"><h2>⚙️ Heat engine &amp; the Second Law</h2>
+<div class="law"><b>Second Law:</b> the entropy of the universe never decreases. No engine can turn all its heat into work (Kelvin–Planck), and none beats the Carnot limit η = 1 − T<sub>c</sub>/T<sub>h</sub>.</div>
+<canvas id="c2"></canvas>
+<div class="grid2">
+<label>Hot reservoir T<sub>h</sub>: <span id="e_thv"></span> K<input type="range" id="e_th" min="400" max="1000" step="50" value="600"></label>
+<label>Cold reservoir T<sub>c</sub>: <span id="e_tcv"></span> K<input type="range" id="e_tc" min="250" max="390" step="10" value="300"></label>
+<label>Heat taken from hot Q<sub>h</sub>: <span id="e_qhv"></span> J<input type="range" id="e_qh" min="100" max="1000" step="100" value="1000"></label>
+<label>Work the engine claims W: <span id="e_wv"></span> J<input type="range" id="e_w" min="0" max="1000" step="5" value="300"></label>
+</div>
+<div class="read" id="r2"></div>
+<details><summary>Model notes</summary>Reservoirs are so large their temperatures stay fixed. Q<sub>c</sub> = Q<sub>h</sub> − W (first law). ΔS<sub>universe</sub> = Q<sub>c</sub>/T<sub>c</sub> − Q<sub>h</sub>/T<sub>h</sub>. A reading within ±0.01 J/K of zero counts as reversible in this lab.</details>
+</div>
+<div class="card game" data-g="g2"></div>
+</section>
+
+<!-- ============ TAB 3 ============ -->
+<section id="t3" hidden>
+<div class="card"><h2>🎲 Entropy: counting microstates</h2>
+<div class="law"><b>Second Law (statistical view):</b> a gas spreads out because there are overwhelmingly more mixed arrangements than ordered ones. Entropy S = k<sub>B</sub> ln W, where W is the number of microstates.</div>
+<canvas id="c3"></canvas>
+<canvas id="c3b" style="margin-top:6px"></canvas>
+<div class="grid2">
+<label>Number of particles N: <span id="n3v"></span><input type="range" id="n3" min="4" max="100" step="2" value="20"></label>
+<label>Speed: <span id="s3v"></span> moves per frame<input type="range" id="s3" min="1" max="20" step="1" value="2"></label>
+</div>
+<div class="row"><button id="open3">🔓 Open the partition</button><button id="reset3">↺ Close &amp; reset (all left)</button><button id="burst3">⏩ +500 moves</button></div>
+<div class="read" id="r3"></div>
+<details><summary>Model notes</summary>Each move picks one random particle and puts it in a random spot in the other half (the Ehrenfest urn model). W = C(N, k) counts the ways to have k particles on the left. Entropy is in units of k<sub>B</sub>. The chart shows S/k<sub>B</sub> over time against its maximum.</details>
+</div>
+<div class="card game" data-g="g3"></div>
+</section>
+
+<!-- ============ TAB 4 ============ -->
+<section id="t4" hidden>
+<div class="card"><h2>❄️ Chasing absolute zero</h2>
+<div class="law"><b>Third Law:</b> the entropy of a perfect crystal approaches zero as T → 0 K, and no finite number of steps can reach 0 K.</div>
+<canvas id="c4"></canvas>
+<label>Temperature: <span id="v4v"></span> (log scale slider)<input type="range" id="v4" min="0" max="100" step="0.5" value="100"></label>
+<div class="row"><button id="cool4">🧊 Cool: halve T</button><button id="rst4">↺ Back to 30 K</button>
+<label style="margin:0"><input type="checkbox" id="chk4"> Frozen-in disorder (imperfect crystal)</label>
+<label style="margin:0">Orientations per molecule <select id="w4"><option>2</option><option>3</option><option>4</option></select></label></div>
+<div class="read" id="r4"></div>
+<details><summary>Model notes</summary>Below about 30 K a perfect crystal has C<sub>v</sub> = aT³ with a = 0.003 J/(mol·K⁴) (a Debye-like value chosen for this lab; real materials differ). Then S(T) = ∫C<sub>v</sub>/T dT = aT³/3 = 0.001·T³ J/(mol·K). A crystal whose molecules freeze in w random orientations keeps a residual entropy S₀ = R ln w (carbon monoxide is the textbook case, w = 2). Atom jiggle is exaggerated for visibility.</details>
+</div>
+<div class="card game" data-g="g4"></div>
+</section>
+
+<!-- ============ TAB 5 ============ -->
+<section id="t5" hidden>
+<div class="card"><h2>⚖️ Will it happen? Gibbs free energy</h2>
+<div class="law"><b>Putting the laws together:</b> a process at constant T and P is spontaneous when ΔG = ΔH − TΔS &lt; 0. Enthalpy (first law) and entropy (second law) compete, and temperature decides the winner.</div>
+<canvas id="c5"></canvas>
+<div class="grid2">
+<label>ΔH: <span id="g_hv"></span> kJ/mol<input type="range" id="g_h" min="-200" max="200" step="10" value="40"></label>
+<label>ΔS: <span id="g_sv"></span> J/(mol·K)<input type="range" id="g_s" min="-300" max="300" step="10" value="110"></label>
+<label>Temperature: <span id="g_tv"></span> K<input type="range" id="g_t" min="100" max="1000" step="10" value="300"></label>
+</div>
+<div class="read" id="r5"></div>
+<details><summary>Model notes</summary>ΔH and ΔS are treated as constant with temperature (a standard approximation). Crossover temperature T* = ΔH/ΔS when ΔH and ΔS have the same sign.</details>
+</div>
+<div class="card game" data-g="g5"></div>
+</section>
+</main>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const R=8.314;
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HID={}; window.GA={};
+const f1=x=>(Math.round(x*10)/10).toFixed(1), f2=x=>(Math.round(x*100)/100).toFixed(2), f0=x=>String(Math.round(x));
+const sgn=x=>(x>0?'+':'')+x;
+function fit(c,H){if(c.width!==c.clientWidth)c.width=c.clientWidth;c.height=H;return c.getContext('2d')}
+function put(id,cells){const el=$(id);const h=cells.map(c=>'<div>'+c[0]+'<b>'+c[1]+'</b></div>').join('');if(el._h!==h){el._h=h;el.innerHTML=h}}
+function setT(id,v){const e=$(id);if(e.textContent!==String(v))e.textContent=v}
+const LOCK='🔒 hidden during a round';
+
+/* ---------- storage ---------- */
+function lsGet(){try{return JSON.parse(localStorage.getItem('thermoArcade')||'{}')}catch(e){return {}}}
+function lsSet(o){try{localStorage.setItem('thermoArcade',JSON.stringify(o))}catch(e){}}
+
+/* ---------- multiple-choice helper ---------- */
+function choice(correct,cands,explain){
+  correct=String(correct);const seen=new Set([correct]);const w=[];
+  for(const c of cands){const s=String(c);if(!seen.has(s)){seen.add(s);w.push(s)}if(w.length==3)break}
+  if(w.length<3)throw new Error('not enough distractors for '+correct);
+  const o=[[correct,()=>[true,'Right! '+explain]]];
+  w.forEach(s=>o.push([s,()=>[false,'The answer is '+correct+'. '+explain]]));
+  return o;
+}
+
+/* ---------- game engine ---------- */
+function Game(id,title,intro,setup,refresh){
+  const root=document.querySelector('[data-g="'+id+'"]');
+  root.innerHTML='<h2>🎮 '+title+'</h2><p class="muted">'+intro+'</p>'+
+  '<div class="row"><label style="margin:0">Level <select class="lv"><option value="0">Easy</option><option value="1">Medium</option><option value="2">Hard</option></select></label><button class="start">▶ Start game</button></div>'+
+  '<div class="play" hidden><div class="bar"><i></i></div><div class="stat muted"></div><div class="task"></div><div class="opts"></div>'+
+  '<div class="row"><button class="hint">💡 Hint (worth ½ point)</button></div><div class="hinttxt muted"></div><div class="fb"></div>'+
+  '<div class="row"><button class="next" hidden>Next ▶</button></div></div><div class="best muted"></div>';
+  const q=s=>root.querySelector(s);
+  let level=0,round=0,score=0,hinted=false,answered=false,cur=null;
+  const key=()=>id+'|'+level;
+  function showBest(){const b=lsGet()[key()];q('.best').textContent='Best score ('+['Easy','Medium','Hard'][level]+'): '+(b===undefined?'—':b+' / 5')}
+  function stat(){q('.stat').textContent='Round '+round+' of 5 · Score '+score;q('.bar i').style.width=((round-1+(answered?1:0))/5*100)+'%'}
+  function next(){
+    round++;answered=false;hinted=false;cur=setup(level);HID[id]=true;refresh&&refresh();
+    q('.play').hidden=false;q('.task').textContent=cur.task;q('.hinttxt').textContent='';q('.fb').textContent='';
+    q('.next').hidden=true;q('.hint').hidden=false;q('.hint').disabled=false;
+    const ops=shuf(cur.options);window.GA[id]=ops.findIndex(o=>o[1]()[0]);
+    const box=q('.opts');box.innerHTML='';
+    ops.forEach((o,i)=>{const b=document.createElement('button');b.textContent=o[0];b.onclick=()=>choose(i,ops);box.appendChild(b)});
+    stat();
+  }
+  function choose(i,ops){
+    if(answered)return;answered=true;
+    const [ok,msg]=ops[i][1]();const pts=ok?(hinted?0.5:1):0;score+=pts;
+    HID[id]=false;refresh&&refresh();cur.after&&cur.after();
+    const bs=q('.opts').children;bs[i].classList.add(ok?'right':'wrong');if(!ok)bs[window.GA[id]].classList.add('right');
+    q('.fb').textContent=(ok?'✅ ':'❌ ')+msg+(ok?(hinted?' (+0.5, hint used)':' (+1)'):'');
+    q('.hint').disabled=true;stat();
+    const nb=q('.next');nb.hidden=false;nb.textContent=round>=5?'See results 🏁':'Next round ▶';
+  }
+  function finish(){
+    HID[id]=false;refresh&&refresh();
+    const b=lsGet();if(!(b[key()]>=score)){b[key()]=score;lsSet(b)}
+    q('.task').textContent='🏁 Final score: '+score+' / 5';q('.opts').innerHTML='';q('.hinttxt').textContent='';
+    q('.fb').textContent=score>=4.5?'Outstanding! Try the next level.':score>=3?'Nice work. Replay to improve your score.':'Keep exploring the lab, then try again.';
+    q('.next').hidden=true;q('.hint').hidden=true;q('.start').textContent='🔁 Play again';showBest();
+    q('.stat').textContent='Game over · Score '+score;q('.bar i').style.width='100%';
+  }
+  q('.start').onclick=()=>{level=+q('.lv').value;round=0;score=0;showBest();next()};
+  q('.lv').onchange=()=>{level=+q('.lv').value;showBest()};
+  q('.hint').onclick=()=>{if(answered||hinted)return;hinted=true;q('.hinttxt').textContent='💡 '+cur.hint+' (this round is now worth ½ point)'};
+  q('.next').onclick=()=>{round>=5?finish():next()};
+  showBest();
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('main section').forEach(s=>s.hidden=s.id!==b.dataset.t);window.scrollTo(0,0)});
+
+/* =====================================================
+   TAB 0: heat flow
+   ===================================================== */
+const MAT={Water:4.18,Aluminum:0.90,Copper:0.385,Iron:0.449};
+['a_mat','b_mat'].forEach((id,i)=>{$(id).innerHTML=Object.keys(MAT).map(k=>'<option>'+k+'</option>').join('');$(id).value=i?'Copper':'Water'});
+const S0={state:'init',t0:0};
+function th0(){
+  const A={m:+$('a_m').value,c:MAT[$('a_mat').value],T:+$('a_t').value};
+  const B={m:+$('b_m').value,c:MAT[$('b_mat').value],T:+$('b_t').value};
+  A.C=A.m*A.c;B.C=B.m*B.c;A.Tf=B.Tf=(A.C*A.T+B.C*B.T)/(A.C+B.C);return [A,B];
+}
+['a_mat','b_mat','a_m','a_t','b_m','b_t'].forEach(id=>$(id).addEventListener('input',()=>{S0.state='init'}));
+$('run0').onclick=()=>{S0.state='run';S0.t0=performance.now()};
+$('rst0').onclick=()=>{S0.state='init'};
+const heatCol=T=>'hsl('+Math.round(220*(1-Math.max(0,Math.min(100,T))/100))+',80%,50%)';
+function draw0(t){
+  const c=$('c0'),g=fit(c,170),W=c.width,H=170;
+  setT('a_mv',$('a_m').value);setT('a_tv',$('a_t').value);setT('b_mv',$('b_m').value);setT('b_tv',$('b_t').value);
+  const [A,B]=th0();let TA=A.T,TB=B.T;
+  if(S0.state=='run'){const p=Math.min(1,(t-S0.t0)/5000),d=Math.exp(-6*p);TA=A.Tf+(A.T-A.Tf)*d;TB=A.Tf+(B.T-A.Tf)*d;if(p>=1)S0.state='done'}
+  if(S0.state=='done'){TA=TB=A.Tf}
+  const bw=W*0.36,ha=40+9*A.m,hb=40+9*B.m,base=H-26;
+  g.fillStyle=heatCol(TA);g.fillRect(W/2-bw,base-ha,bw,ha);
+  g.fillStyle=heatCol(TB);g.fillRect(W/2,base-hb,bw,hb);
+  g.fillStyle='#fff';g.font='bold 14px system-ui';g.textAlign='center';
+  g.fillText('A · '+f1(TA)+' °C',W/2-bw/2,base-ha/2+5);g.fillText('B · '+f1(TB)+' °C',W/2+bw/2,base-hb/2+5);
+  g.fillStyle='#9fb0cc';g.font='12px system-ui';g.fillText($('a_mat').value+', '+A.m+' kg',W/2-bw/2,H-8);g.fillText($('b_mat').value+', '+B.m+' kg',W/2+bw/2,H-8);
+  if(S0.state=='run'&&Math.abs(TA-TB)>0.3){const dir=TA>TB?1:-1;g.strokeStyle='#ffb84d';g.lineWidth=3;g.beginPath();g.moveTo(W/2-dir*22,22);g.lineTo(W/2+dir*22,22);g.lineTo(W/2+dir*14,15);g.moveTo(W/2+dir*22,22);g.lineTo(W/2+dir*14,29);g.stroke();g.fillStyle='#ffb84d';g.fillText('heat',W/2,12)}
+  if(S0.state=='done'){g.fillStyle='#3ddc97';g.font='bold 13px system-ui';g.fillText('Thermal equilibrium: same temperature',W/2,16)}
+  const qa=A.C*(TA-A.T),qb=B.C*(TB-B.T);
+  put('r0',[['Block A','' +f1(TA)+' °C'],['Block B',f1(TB)+' °C'],['Heat gained by A',f1(qa)+' kJ'],['Heat gained by B',f1(qb)+' kJ'],['Net (energy kept)',f1(qa+qb)+' kJ'],['Equilibrium T',HID.g0?'?':f1(A.Tf)+' °C']]);
+}
+function setSim0(a,b){ // a,b = {mat,m,T}
+  $('a_mat').value=a.mat;$('a_m').value=a.m;$('a_t').value=a.T;$('b_mat').value=b.mat;$('b_m').value=b.m;$('b_t').value=b.T;S0.state='init';
+}
+Game('g0','Predict the final temperature','Two blocks touch and exchange heat in an isolated box. Predict the equilibrium temperature. The lab is locked during a round; afterward it loads your scenario so you can check.',
+function(L){
+  let a,b,TA,TB;
+  const temps=()=>{let x=rnd(1,9)*10,y=rnd(1,9)*10;while(x==y)y=rnd(1,9)*10;return [x,y]};
+  [TA,TB]=temps();
+  let mA,mB,mat1,mat2,hint;
+  if(L==0){mat1=mat2='Water';mA=mB=rnd(1,5)*1;hint='Equal masses of the same material: the temperature lands exactly halfway.';}
+  else if(L==1){mat1=mat2='Iron';mA=rnd(1,6);do{mB=rnd(1,6)}while(mB==mA);hint='Same material, so weight each temperature by its mass: Tf = (mA·TA + mB·TB)/(mA + mB).';}
+  else{const k=shuf(Object.keys(MAT));mat1=k[0];mat2=k[1];mA=rnd(1,5);mB=rnd(1,5);hint='Heat lost = heat gained: CA(TA − Tf) = CB(Tf − TB), where C = m·c. Solve for Tf.';}
+  const cA=MAT[mat1]*mA,cB=MAT[mat2]*mB;
+  const Tf=(cA*TA+cB*TB)/(cA+cB),avg=(TA+TB)/2,sw=(cB*TA+cA*TB)/(cA+cB),mw=(mA*TA+mB*TB)/(mA+mB);
+  const task='Block A: '+mA+' kg '+mat1+' at '+TA+' °C. Block B: '+mB+' kg '+mat2+' at '+TB+' °C. Final temperature?';
+  const ex='Tf = (CA·TA + CB·TB)/(CA + CB) = ('+f1(cA)+'×'+TA+' + '+f1(cB)+'×'+TB+')/('+f1(cA+cB)+') = '+f1(Tf)+' °C, where C = m·c.';
+  const fm=x=>f1(x)+' °C';
+  return {task,hint,options:choice(fm(Tf),[fm(avg),fm(sw),fm(mw),fm(Tf+6),fm(Tf-6),fm(Tf+12),fm(Tf-12)],ex),
+    after:()=>setSim0({mat:mat1,m:mA,T:TA},{mat:mat2,m:mB,T:TB})};
+},()=>{$('run0').disabled=!!HID.g0;$('run0').textContent=HID.g0?'🔒 Locked during round':'▶ Let heat flow'});
+
+/* =====================================================
+   TAB 1: first law piston
+   ===================================================== */
+const NR=100*10/300; // J/K  (P1·V1 = 1000 J at 300 K)
+function proc(kind,s){
+  const f=0.1*s,V1=10,T1=300,P1=100;let V2=V1,T2=T1;
+  if(kind=='isochoric')T2=T1*(1+f);else if(kind=='isobaric'){V2=V1*(1+f);T2=T1*(1+f)}else if(kind=='isothermal')V2=V1*(1+f);else{V2=V1*(1+f);T2=T1*Math.pow(V1/V2,2/3)}
+  const dU=1.5*NR*(T2-T1);let W;
+  if(kind=='isochoric')W=0;else if(kind=='isobaric')W=P1*(V2-V1);else if(kind=='isothermal')W=NR*T1*Math.log(V2/V1);else W=-dU;
+  return {V2,T2,P2:NR*T2/V2,dU,W,Q:dU+W};
+}
+const S1={state:'init',t0:0};
+['p_kind','p_s'].forEach(id=>$(id).addEventListener('input',()=>{S1.state='init'}));
+$('run1').onclick=()=>{S1.state='run';S1.t0=performance.now()};
+$('rst1').onclick=()=>{S1.state='init'};
+const gp=Array.from({length:26},()=>({u:Math.random(),v:Math.random(),a:Math.random()*6.28}));
+let last1=0;
+function draw1(t){
+  const c=$('c1'),g=fit(c,230),W=c.width,H=230;
+  const dt=Math.min(0.05,(t-last1)/1000);last1=t;
+  const kind=$('p_kind').value,s=+$('p_s').value;
+  setT('p_sv',kind=='isochoric'?'heat to T +'+s*10+' %':'volume +'+s*10+' %');
+  const r=proc(kind,s);let p=S1.state=='init'?0:1;
+  if(S1.state=='run'){p=Math.min(1,(t-S1.t0)/2500);if(p>=1)S1.state='done'}
+  const f=0.1*s*p;let V=10,T=300;
+  if(kind=='isochoric')T=300*(1+f);else if(kind=='isobaric'){V=10*(1+f);T=300*(1+f)}else if(kind=='isothermal')V=10*(1+f);else{V=10*(1+f);T=300*Math.pow(10/V,2/3)}
+  const P=NR*T/V;
+  const x0=14,y0=24,ch=130,len=Math.min(W*0.42,260),px=x0+len*(V/20);
+  const hue=Math.max(0,Math.min(210,210-(T-250)/350*210));
+  g.fillStyle='hsla('+hue+',80%,45%,.35)';g.fillRect(x0,y0,px-x0,ch);
+  g.strokeStyle='#9fb0cc';g.lineWidth=3;g.beginPath();g.moveTo(x0+len+8,y0);g.lineTo(x0,y0);g.lineTo(x0,y0+ch);g.lineTo(x0+len+8,y0+ch);g.stroke();
+  g.fillStyle='#cfd8e8';g.fillRect(px,y0-2,8,ch+4);g.fillRect(px+8,y0+ch/2-3,14,6);
+  const sp=Math.sqrt(T/300)*(RM?0:1);
+  gp.forEach(q=>{q.a+=(Math.random()-.5)*.6;q.u+=Math.cos(q.a)*dt*.55*sp;q.v+=Math.sin(q.a)*dt*.8*sp;
+    if(q.u<0||q.u>1){q.u=Math.max(0,Math.min(1,q.u));q.a=Math.PI-q.a}if(q.v<0||q.v>1){q.v=Math.max(0,Math.min(1,q.v));q.a=-q.a}
+    g.fillStyle='#fff';g.beginPath();g.arc(x0+6+q.u*(px-x0-12),y0+6+q.v*(ch-12),3,0,6.3);g.fill()});
+  g.fillStyle='#9fb0cc';g.font='12px system-ui';g.textAlign='left';
+  g.fillText('V '+f1(V)+' L · P '+f0(P)+' kPa · T '+f0(T)+' K',x0,H-12);
+  // bars
+  const bx=x0+len+34,bw=(W-bx-6)/3,base=y0+ch/2+10,sc=60/2500;
+  g.textAlign='center';
+  if(HID.g1){g.fillStyle='#9fb0cc';g.fillText(LOCK,bx+bw*1.5,base)}
+  else{
+    [['Q',r.Q,'#4da3ff'],['W',r.W,'#ffb84d'],['ΔU',r.dU,'#3ddc97']].forEach((b,i)=>{
+      const h=b[1]*sc,cx=bx+bw*(i+.5);g.fillStyle=b[2];g.fillRect(cx-14,h>=0?base-h:base,28,Math.abs(h)||1);
+      g.fillStyle='#e8edf7';g.font='11px system-ui';g.fillText(f0(b[1]),cx,base+(h>=0?18:-h+16));g.font='12px system-ui';g.fillStyle='#9fb0cc';g.fillText(b[0]+' (J)',cx,y0-6)});
+    g.strokeStyle='#44546f';g.lineWidth=1;g.beginPath();g.moveTo(bx,base);g.lineTo(W-6,base);g.stroke();
+  }
+  put('r1',[['Q (heat in)',HID.g1?'?':f0(r.Q)+' J'],['W (work by gas)',HID.g1?'?':f0(r.W)+' J'],['ΔU = Q − W',HID.g1?'?':f0(r.dU)+' J'],['Final T / P / V',f0(r.T2)+' K · '+f0(r.P2)+' kPa · '+f1(r.V2)+' L']]);
+}
+const KNAME={isochoric:'Isochoric (V constant)',isobaric:'Isobaric (P constant)',isothermal:'Isothermal (T constant)',adiabatic:'Adiabatic (no heat exchange)'};
+Game('g1','First-law accountant','Use ΔU = Q − W (Q in, W by the gas). The live numbers in the lab are hidden during a round.',
+function(L){
+  if(L==0){
+    let Q=rnd(2,12)*50,Wk=rnd(2,12)*50;while(Q==Wk)Wk=rnd(2,12)*50;
+    const v=rnd(0,2);let task,ans,why;
+    if(v==0){task='A gas absorbs '+Q+' J of heat and does '+Wk+' J of work on its surroundings. What is ΔU?';ans=Q-Wk;why='ΔU = Q − W = '+Q+' − '+Wk+' = '+sgn(ans)+' J.'}
+    else if(v==1){task='A gas absorbs '+Q+' J of heat while '+Wk+' J of work is done ON the gas. What is ΔU?';ans=Q+Wk;why='Work done on the gas is negative W, so ΔU = Q − W = '+Q+' − (−'+Wk+') = '+sgn(ans)+' J.'}
+    else{task='A gas releases '+Q+' J of heat and does '+Wk+' J of work. What is ΔU?';ans=-Q-Wk;why='Q = −'+Q+' J, W = +'+Wk+' J, so ΔU = −'+Q+' − '+Wk+' = '+sgn(ans)+' J.'}
+    const c=[Q-Wk,Q+Wk,Wk-Q,-Q-Wk].filter(x=>x!=ans);
+    return {task,hint:'Heat IN is positive, work done BY the gas is positive. ΔU = Q − W.',options:choice(sgn(ans)+' J',c.map(x=>sgn(x)+' J'),why)};
+  }
+  if(L==1){
+    const kind=pick(Object.keys(KNAME)),s=rnd(4,10),r=proc(kind,s);
+    const task='A gas process gives Q = '+f0(r.Q)+' J, W = '+f0(r.W)+' J, ΔU = '+f0(r.dU)+' J. Which process is it?';
+    const why={isochoric:'W = 0 means the volume did not change.',isobaric:'Q, W and ΔU are all nonzero, with Q = 5/2 PΔV, W = PΔV, ΔU = 3/2 PΔV for a constant-pressure monatomic gas.',isothermal:'ΔU = 0 means the temperature stayed constant, so Q = W.',adiabatic:'Q = 0 means no heat flowed, so ΔU = −W.'}[kind];
+    return {task,hint:'Look for the zero: W = 0 (isochoric), ΔU = 0 (isothermal), Q = 0 (adiabatic). If none is zero it is isobaric.',options:choice(KNAME[kind],Object.values(KNAME),why)};
+  }
+  const v=rnd(0,2);
+  if(v==0){const dV=rnd(2,8),Q=250*dV;
+    return {task:'A monatomic ideal gas at constant pressure 100 kPa expands by '+dV+' L. How much heat Q must it absorb?',hint:'W = PΔV. For a monatomic gas ΔU = 3/2·PΔV. Then Q = ΔU + W.',
+      options:choice(Q+' J',[150*dV+' J',100*dV+' J',350*dV+' J',200*dV+' J'],'W = PΔV = 100×'+dV+' = '+100*dV+' J, ΔU = 1.5×'+100*dV+' = '+150*dV+' J, so Q = ΔU + W = '+Q+' J.')}}
+  if(v==1){const Wk=rnd(2,10)*50;
+    return {task:'A gas is compressed adiabatically and '+Wk+' J of work is done ON it. What is ΔU?',hint:'Adiabatic means Q = 0. Work done on the gas is negative W.',
+      options:choice('+'+Wk+' J',['−'+Wk+' J','0 J','+'+2*Wk+' J'],'Q = 0 and W = −'+Wk+' J, so ΔU = Q − W = +'+Wk+' J. The gas warms up.')}}
+  const Wk=rnd(2,10)*50;
+  return {task:'An ideal gas expands isothermally and does '+Wk+' J of work. How much heat flows into it?',hint:'For an ideal gas, U depends only on T. What is ΔU when T is constant?',
+    options:choice('+'+Wk+' J',['0 J','−'+Wk+' J','+'+2*Wk+' J'],'Isothermal ideal gas: ΔU = 0, so Q = W = '+Wk+' J flows in.')};
+});
+
+/* =====================================================
+   TAB 2: heat engine
+   ===================================================== */
+function verdict(Th,Tc,Qh,W,eps){
+  if(W>Qh+1e-9)return 'first';
+  const dS=(Qh-W)/Tc-Qh/Th;
+  if(dS<-eps)return 'second';if(dS<=eps)return 'rev';return 'irrev';
+}
+const VTXT={first:'Impossible: breaks the 1st law (W > Qh)',second:'Impossible: breaks the 2nd law',rev:'Allowed: reversible (Carnot limit)',irrev:'Allowed: irreversible'};
+['e_th','e_tc','e_qh','e_w'].forEach(id=>$(id).addEventListener('input',()=>{if(id=='e_qh'){$('e_w').max=$('e_qh').value}}));
+function draw2(){
+  const c=$('c2'),g=fit(c,230),W=c.width,H=230;
+  const Th=+$('e_th').value,Tc=+$('e_tc').value,Qh=+$('e_qh').value;$('e_w').max=Qh;let Wk=+$('e_w').value;if(Wk>Qh){Wk=Qh;$('e_w').value=Qh}
+  setT('e_thv',Th);setT('e_tcv',Tc);setT('e_qhv',Qh);setT('e_wv',Wk);
+  const Qc=Qh-Wk,dSh=-Qh/Th,dSc=Qc/Tc,dSu=dSh+dSc,eta=Wk/Qh,etaC=1-Tc/Th,v=verdict(Th,Tc,Qh,Wk,0.01);
+  g.fillStyle='hsl(0,75%,40%)';g.fillRect(W*.2,8,W*.6,38);g.fillStyle='hsl(215,75%,40%)';g.fillRect(W*.2,H-46,W*.6,38);
+  g.fillStyle='#fff';g.font='bold 14px system-ui';g.textAlign='center';g.fillText('Hot reservoir '+Th+' K',W/2,32);g.fillText('Cold reservoir '+Tc+' K',W/2,H-22);
+  g.fillStyle='#2b3a58';g.beginPath();g.arc(W/2,H/2,34,0,6.3);g.fill();g.fillStyle='#e8edf7';g.font='13px system-ui';g.fillText('Engine',W/2,H/2+4);
+  const arrow=(x,y1,y2,w,col,txt,tx)=>{g.strokeStyle=col;g.fillStyle=col;g.lineWidth=Math.max(2,w);g.beginPath();g.moveTo(x,y1);g.lineTo(x,y2);g.stroke();
+    const d=y2>y1?1:-1;g.beginPath();g.moveTo(x-8,y2-d*2);g.lineTo(x+8,y2-d*2);g.lineTo(x,y2+d*10);g.fill();g.textAlign=tx;g.font='12px system-ui';g.fillText(txt,x+(tx=='left'?14:-14),(y1+y2)/2)};
+  arrow(W/2-30,48,H/2-34,Qh/1000*14,'#ff8a65','Qh = '+Qh+' J','right');
+  arrow(W/2+30,H/2+36,H-48,Math.max(.5,Qc/1000*14),'#4da3ff','Qc = '+f0(Qc)+' J','left');
+  g.strokeStyle='#3ddc97';g.fillStyle='#3ddc97';g.lineWidth=Math.max(2,Wk/1000*14);g.beginPath();g.moveTo(W/2+34,H/2);g.lineTo(W/2+34+Math.min(70,W*.14),H/2);g.stroke();g.textAlign='left';g.font='12px system-ui';g.fillText('W = '+Wk+' J',W/2+40,H/2-14);
+  const L=HID.g2;
+  put('r2',[['Efficiency W/Qh',f1(eta*100)+' %'],['Carnot limit',L?'?':f1(etaC*100)+' %'],['Qc = Qh − W',f0(Qc)+' J'],['ΔS hot reservoir',f2(dSh)+' J/K'],['ΔS cold reservoir',f2(dSc)+' J/K'],['ΔS universe',L?'?':f2(dSu)+' J/K'],['Verdict',L?'?':VTXT[v]]]);
+}
+const PAIRS=[[400,300],[500,300],[600,300],[1000,300],[800,400],[500,250]];
+Game('g2','Engine inspector','Carnot efficiency, entropy of the universe, and “is this engine possible?”. The lab hides its verdict during a round.',
+function(L){
+  if(L==0){
+    const [Th,Tc]=pick(PAIRS.filter(p=>p[1]/p[0]!=0.5));const e=(1-Tc/Th)*100;
+    return {task:'An ideal (Carnot) engine runs between '+Th+' K and '+Tc+' K. What is its maximum efficiency?',hint:'η = 1 − Tc/Th, using kelvin temperatures.',
+      options:choice(f1(e)+' %',[f1(Tc/Th*100)+' %',f1((Th-Tc)/Tc*100)+' %',f1(e/2)+' %',f1(100-e/2)+' %'],'η = 1 − '+Tc+'/'+Th+' = '+f2(1-Tc/Th)+', or '+f1(e)+' %.')};
+  }
+  if(L==1){
+    const [Th,Tc]=pick(PAIRS),Qh=rnd(2,10)*100,eC=1-Tc/Th,Wc=Math.round(eC*Qh);
+    const kind=pick(['first','second','rev','irrev']);let Wk;
+    if(kind=='first')Wk=Qh+rnd(1,4)*10;else if(kind=='second')Wk=Wc+rnd(1,3)*10;else if(kind=='rev')Wk=Wc;else Wk=Math.round(Wc*0.5);
+    const real=verdict(Th,Tc,Qh,Wk,1e-9);
+    const dS=(Qh-Wk)/Tc-Qh/Th;
+    const why={first:'W = '+Wk+' J is more than the '+Qh+' J of heat supplied, which breaks energy conservation.',
+      second:'Qc = '+(Qh-Wk)+' J gives ΔS(universe) = '+(Qh-Wk)+'/'+Tc+' − '+Qh+'/'+Th+' = '+f2(dS)+' J/K < 0. The Carnot limit is only '+Wc+' J.',
+      rev:'W equals the Carnot maximum '+Wc+' J, so ΔS(universe) = 0.',
+      irrev:'ΔS(universe) = '+(Qh-Wk)+'/'+Tc+' − '+Qh+'/'+Th+' = '+f2(dS)+' J/K > 0. Allowed, but wasteful.'}[real];
+    return {task:'An inventor claims an engine takes '+Qh+' J from a '+Th+' K reservoir, rejects the rest to '+Tc+' K, and delivers '+Wk+' J of work. Verdict?',
+      hint:'First check W ≤ Qh. Then compute ΔS(universe) = Qc/Tc − Qh/Th: negative is impossible, zero is reversible, positive is allowed.',
+      options:choice(VTXT[real],Object.values(VTXT),why)};
+  }
+  const v=rnd(0,2);
+  if(v==0){const Th=pick([400,500,600,800]),Tc=pick([200,250,300]),Q=rnd(1,5)*100;
+    const dS=Q/Tc-Q/Th;const fm=x=>(x>=0?'+':'−')+f2(Math.abs(x))+' J/K';
+    return {task:Q+' J of heat flows by conduction from a '+Th+' K object to a '+Tc+' K object. What is ΔS of the universe?',hint:'Hot loses entropy Q/Th; cold gains Q/Tc. Add them.',
+      options:choice(fm(dS),[fm(-dS),fm(Q/Tc+Q/Th),fm(-(Q/Tc+Q/Th)),fm(Q/Tc)],'ΔS = +'+Q+'/'+Tc+' − '+Q+'/'+Th+' = '+f2(dS)+' J/K. It is positive, as the second law requires for spontaneous heat flow.')};}
+  if(v==1){const [Th,Tc]=pick(PAIRS),Qh=rnd(2,10)*100,Qc=Qh*Tc/Th;
+    return {task:'A reversible engine takes '+Qh+' J from a '+Th+' K reservoir and exhausts heat to a '+Tc+' K reservoir. What is the least heat it must reject?',hint:'Reversible: ΔS(universe) = 0, so Qc/Tc = Qh/Th.',
+      options:choice(f0(Qc)+' J',[f0(Qh-Qc)+' J',f0(Qh*Th/Tc)+' J',f0(Qh)+' J',f0(Qc+Qh/10)+' J'],'Qc = Qh·Tc/Th = '+Qh+'×'+Tc+'/'+Th+' = '+f0(Qc)+' J, so W = '+f0(Qh-Qc)+' J.')};}
+  const Thc=pick([127,227,327,527]),Tcc=pick([27,47]),Th=Thc+273,Tc=Tcc+273,e=(1-Tc/Th)*100,bad=(1-Tcc/Thc)*100;
+  return {task:'A Carnot engine runs between '+Thc+' °C and '+Tcc+' °C. What is its maximum efficiency?',hint:'Convert both temperatures to kelvin first (add 273).',
+    options:choice(f1(e)+' %',[f1(bad)+' %',f1(Tc/Th*100)+' %',f1(e/2)+' %',f1(100-bad)+' %'],'Th = '+Th+' K, Tc = '+Tc+' K, η = 1 − '+Tc+'/'+Th+' = '+f1(e)+' %. Using °C would give a wrong '+f1(bad)+' %.')};
+});
+
+/* =====================================================
+   TAB 3: entropy
+   ===================================================== */
+const lnF=[0];for(let i=1;i<=100;i++)lnF[i]=lnF[i-1]+Math.log(i);
+const lnC=(n,k)=>lnF[n]-lnF[k]-lnF[n-k];
+const comb=(n,k)=>Math.round(Math.exp(lnC(n,k)));
+function sci(l){const l10=l/Math.LN10;if(l10<4.5)return Math.round(Math.exp(l)).toLocaleString('en-US');const e=Math.floor(l10);return (Math.pow(10,l10-e)).toFixed(1)+'×10^'+e}
+const S3={open:false,side:[],pos:[],hist:[],n:0,frame:0};
+function init3(){const N=+$('n3').value;S3.n=N;S3.open=false;S3.side=Array(N).fill(true);S3.pos=Array.from({length:N},()=>({u:Math.random(),v:Math.random()}));S3.hist=[];$('open3').disabled=false}
+$('n3').addEventListener('input',init3);$('reset3').onclick=init3;
+$('open3').onclick=()=>{S3.open=true};
+$('burst3').onclick=()=>{S3.open=true;for(let i=0;i<500;i++)move3()};
+function move3(){const j=rnd(0,S3.n-1);S3.side[j]=!S3.side[j];S3.pos[j]={u:Math.random(),v:Math.random()}}
+init3();
+function draw3(){
+  const c=$('c3'),g=fit(c,190),W=c.width,H=190,N=S3.n;setT('n3v',N);setT('s3v',$('s3').value);
+  if(S3.open){const sp=+$('s3').value;for(let i=0;i<sp;i++)move3()}
+  const k=S3.side.filter(x=>x).length,l=lnC(N,k),lmax=lnC(N,N>>1);
+  S3.frame++;if(S3.frame%3==0){S3.hist.push(l);if(S3.hist.length>260)S3.hist.shift()}
+  const bx=10,by=10,bw=W-20,bh=H-20;g.strokeStyle='#9fb0cc';g.lineWidth=3;g.strokeRect(bx,by,bw,bh);
+  if(!S3.open){g.strokeStyle='#ffb84d';g.beginPath();g.moveTo(W/2,by);g.lineTo(W/2,by+bh);g.stroke()}
+  S3.pos.forEach((p,i)=>{if(!RM){p.u=Math.max(0,Math.min(1,p.u+(Math.random()-.5)*.03));p.v=Math.max(0,Math.min(1,p.v+(Math.random()-.5)*.05))}
+    const x=bx+8+(S3.side[i]?0:bw/2)+p.u*(bw/2-16),y=by+8+p.v*(bh-16);g.fillStyle=S3.side[i]?'#ffb84d':'#4da3ff';g.beginPath();g.arc(x,y,Math.max(2.5,6-N/25),0,6.3);g.fill()});
+  const c2=$('c3b'),h=fit(c2,110),H2=110;h.fillStyle='#9fb0cc';h.font='11px system-ui';h.fillText('S / kB over time (dashed = maximum)',8,13);
+  const top=22,bot=H2-8,sc=v=>bot-(v/Math.max(1,lmax))*(bot-top);
+  h.setLineDash([4,4]);h.strokeStyle='#3ddc97';h.beginPath();h.moveTo(0,sc(lmax));h.lineTo(c2.width,sc(lmax));h.stroke();h.setLineDash([]);
+  h.strokeStyle='#ffb84d';h.lineWidth=2;h.beginPath();S3.hist.forEach((v,i)=>{const x=i/260*c2.width;i?h.lineTo(x,sc(v)):h.moveTo(x,sc(v))});h.stroke();
+  const L=HID.g3;
+  put('r3',[['Left / right',k+' / '+(N-k)],['Microstates W = C(N,k)',L?'?':sci(l)],['S / kB = ln W',L?'?':f2(l)],['Max S / kB (N/2 left)',f2(lmax)],['Chance all N are left','1 in '+sci(N*Math.LN2)]]);
+}
+Game('g3','Count the microstates','Entropy is about counting. Choose the right macrostate, count arrangements, or find the entropy change. The live microstate readout is hidden during a round.',
+function(L){
+  if(L==0){
+    const N=pick([4,6,8]);const ks=[...Array(N+1).keys()];
+    const best=ks.reduce((a,b)=>lnC(N,b)>lnC(N,a)?b:a),worst=0;
+    const mostly=pick([true,false]);
+    const lab=k=>k+' left, '+(N-k)+' right';
+    const others=shuf(ks.filter(k=>k!=best&&k!=0&&k!=N));
+    if(mostly){
+      const task=N+' particles are free to move between the two halves of a box. Which split is the MOST probable?';
+      return {task,hint:'The most probable split has the most microstates W = C(N,k). Where is C(N,k) biggest?',
+        options:choice(lab(best),[lab(0),lab(1),lab(N),lab(others[0])],'W = C('+N+','+best+') = '+comb(N,best)+', the largest of all splits (all on one side has just W = 1).')};}
+    const wk=pick([0,N]);
+    return {task:N+' particles are free to move between the two halves of a box. Which arrangement is the LEAST probable?',hint:'Fewest microstates = lowest entropy. How many ways can all particles sit on one side?',
+      options:choice(lab(wk),[lab(best),lab(best-1),lab(best+1),lab(others[0])].filter(x=>x!=lab(wk)),'Only W = 1 way for all on one side, versus W = '+comb(N,best)+' for the even split.')};
+  }
+  if(L==1){
+    const N=pick([6,8,10]),k=rnd(2,N-2),W=comb(N,k);
+    return {task:N+' distinguishable particles sit in a box. In how many microstates are exactly '+k+' on the left side?',hint:'Choose which k of the N particles are on the left: W = N!/(k!(N−k)!).',
+      options:choice(W.toLocaleString('en-US'),[Math.pow(2,N).toLocaleString('en-US'),Math.pow(N,k).toLocaleString('en-US'),(N*k).toLocaleString('en-US'),comb(N,k+1).toLocaleString('en-US'),comb(N,k-1).toLocaleString('en-US')],'W = C('+N+','+k+') = '+W+'.')};
+  }
+  const v=rnd(0,1),N=pick([5,10,20,50]);
+  if(v==0){const e=N*Math.LN2;const fm=x=>f2(x)+' kB';
+    return {task:'A gas of '+N+' particles expands freely into twice the volume. By how much does its entropy rise? (ΔS = kB ln(Wafter/Wbefore))',hint:'Each particle now has 2 places to be instead of 1, so W grows by a factor of 2^N.',
+      options:choice(fm(e),[fm(N),fm(Math.log(N)),fm(N*N*Math.LN2),fm(2*N*Math.LN2)],'W grows by 2^'+N+', so ΔS = kB ln(2^'+N+') = '+N+' ln 2 kB = '+f2(e)+' kB.')};}
+  const M=pick([4,6,8,10]);
+  return {task:'The partition is open and '+M+' particles wander randomly. About how often would you catch all '+M+' back in the left half?',hint:'Each particle is on the left with probability ½, independently.',
+    options:choice('1 in '+Math.pow(2,M).toLocaleString('en-US'),['1 in '+(Math.pow(2,M)+M),'1 in '+(2*M).toLocaleString('en-US'),'1 in '+(M*M).toLocaleString('en-US'),'1 in '+(Math.pow(2,M)*2).toLocaleString('en-US'),'1 in '+(Math.pow(2,M)/2).toLocaleString('en-US')],'(½)^'+M+' = 1/'+Math.pow(2,M)+'. For 10²³ particles this chance is effectively zero, which is why the second law looks absolute.')};
+});
+
+/* =====================================================
+   TAB 4: third law
+   ===================================================== */
+const S4={steps:0,atoms:Array.from({length:25},(_,i)=>({ph:Math.random()*6.28,dir:Math.random()<.5?1:-1}))};
+const T4=v=>30*Math.pow(10,-3*(1-v/100));
+const Sperfect=T=>0.001*T*T*T;
+function s0res(){return $('chk4').checked?R*Math.log(+$('w4').value):0}
+$('cool4').onclick=()=>{S4.steps++;const v=+$('v4').value-100*Math.log10(2)/3;$('v4').value=Math.max(0,v)};
+$('rst4').onclick=()=>{S4.steps=0;$('v4').value=100};
+$('v4').addEventListener('input',()=>{S4.steps=0});
+function draw4(t){
+  const c=$('c4'),g=fit(c,230),W=c.width,H=230,T=T4(+$('v4').value);
+  setT('v4v',(T>=1?f1(T):T.toPrecision(2))+' K');
+  const lw=Math.min(W*0.42,200),amp=RM?0:7*Math.sqrt(T/30),res=s0res();
+  S4.atoms.forEach((a,i)=>{const cx=24+(i%5)*(lw-30)/4,cy=40+Math.floor(i/5)*(150/4);const dx=amp*Math.sin(t/90+a.ph),dy=amp*Math.cos(t/110+a.ph*1.7);
+    g.fillStyle='hsl('+(200-T*2)+',70%,60%)';g.beginPath();g.arc(cx+dx,cy+dy,8,0,6.3);g.fill();
+    if($('chk4').checked){g.fillStyle='#0b101b';g.font='bold 11px system-ui';g.textAlign='center';g.fillText(a.dir>0?'→':'←',cx+dx,cy+dy+4)}});
+  g.fillStyle='#9fb0cc';g.font='12px system-ui';g.textAlign='left';g.fillText('Crystal lattice (jiggle exaggerated)',8,16);
+  g.fillText(S4.steps?'Cooling steps taken: '+S4.steps:'',8,H-8);
+  // plot
+  const px=lw+40,pw=W-px-12,py=24,ph=H-56,Smax=40;
+  g.strokeStyle='#44546f';g.lineWidth=1;g.beginPath();g.moveTo(px,py);g.lineTo(px,py+ph);g.lineTo(px+pw,py+ph);g.stroke();
+  g.fillStyle='#9fb0cc';g.fillText('S (J/mol·K)',px,py-8);g.textAlign='right';g.fillText('T (K) → 30',px+pw,py+ph+16);g.textAlign='left';g.fillText('0',px-4,py+ph+16);
+  g.strokeStyle='#ffb84d';g.lineWidth=2;g.beginPath();for(let i=0;i<=60;i++){const tt=30*i/60,x=px+pw*i/60,y=py+ph-(res+Sperfect(tt))/Smax*ph;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+  if(res>0){g.setLineDash([4,4]);g.strokeStyle='#ff6b6b';g.beginPath();g.moveTo(px,py+ph-res/Smax*ph);g.lineTo(px+pw,py+ph-res/Smax*ph);g.stroke();g.setLineDash([]);g.fillStyle='#ff6b6b';g.fillText('S₀ = R ln w',px+6,py+ph-res/Smax*ph-5)}
+  const mx=px+pw*T/30,my=py+ph-(res+Sperfect(T))/Smax*ph;
+  if(!HID.g4){g.fillStyle='#fff';g.beginPath();g.arc(mx,my,5,0,6.3);g.fill()}else{g.fillStyle='#9fb0cc';g.fillText(LOCK,px+10,py+20)}
+  put('r4',[['Temperature',(T>=1?f2(T):T.toPrecision(2))+' K'],['Entropy S(T)',HID.g4?'?':f2(res+Sperfect(T))+' J/mol·K'],['Heat capacity Cv = 0.003T³',(0.003*T*T*T).toPrecision(2)+' J/mol·K'],['Residual S₀ at T→0',f2(res)+' J/mol·K'],['Halvings so far',S4.steps+'  (T never reaches 0)']]);
+}
+Game('g4','Third-law challenge','Use S = 0.001·T³ J/(mol·K) for a perfect crystal below 30 K and S₀ = R ln w for a frozen-in disordered crystal (R = 8.314). The live entropy is hidden during a round.',
+function(L){
+  if(L==0){
+    const T1=pick([2,3,4,5,6]),up=pick([true,false]),T2=up?2*T1:T1/2;
+    const ratio=Sperfect(T2)/Sperfect(T1);
+    return {task:'A perfect crystal at '+T1+' K is '+(up?'warmed to '+T2:'cooled to '+T2)+' K (below 30 K). By what factor does its entropy change?',hint:'S is proportional to T³. What happens to T³ when T is '+(up?'doubled':'halved')+'?',
+      options:choice(up?'× 8':'× 1/8',['× 2','× 4','× 1/2','× 1/4','× 16'].filter(x=>x!=(up?'× 8':'× 1/8')),'S ∝ T³, so changing T by '+(up?'2':'½')+' changes S by '+(up?'2³ = 8':'(½)³ = 1/8')+'.')};
+  }
+  if(L==1){
+    const T=pick([5,8,10,12,15,20,25]),S=Sperfect(T),fm=x=>(Math.round(x*1000)/1000).toFixed(3)+' J/(mol·K)';
+    return {task:'A perfect crystal below 30 K has heat capacity Cv = 0.003·T³ J/(mol·K), with T in kelvin. What is its entropy at '+T+' K? (S = ∫ Cv/T dT from 0 K)',hint:'Cv/T = 0.003·T². Integrate from 0 to T: the integral of T² is T³/3.',
+      options:choice(fm(S),[fm(0.003*T*T*T),fm(0.001*T*T),fm(0.001*T),fm(0.003*T*T)],'S = ∫0.003T² dT = 0.001·T³ = 0.001×'+T+'³ = '+fm(S)+'. (0.003T³ is the heat capacity, not the entropy.)')};
+  }
+  const w=pick([2,3,4]),S0=R*Math.log(w),v=rnd(0,1),fm=x=>f2(x)+' J/(mol·K)';
+  if(v==0)return {task:'A crystal freezes with each molecule stuck in one of '+w+' random orientations. What entropy does it keep as T → 0 K?',hint:'Residual entropy S₀ = k ln W per molecule, or R ln w per mole.',
+    options:choice(fm(S0),[fm(0),fm(R*w),fm(2*S0),fm(R*Math.log(w+1))],'S₀ = R ln '+w+' = '+f2(S0)+' J/(mol·K). A perfect crystal would have 0, so this one does not obey the “S → 0” form of the third law.')};
+  const T=pick([10,15,20,25]),tot=S0+Sperfect(T);
+  return {task:'The same '+w+'-orientation crystal is at '+T+' K. Using S = S₀ + 0.001·T³, what is its total entropy?',hint:'Add the frozen-in disorder S₀ = R ln '+w+' to the thermal part 0.001·T³.',
+    options:choice(fm(tot),[fm(S0),fm(Sperfect(T)),fm(S0+0.003*T*T*T),fm(S0*Sperfect(T))],'S = '+f2(S0)+' + 0.001×'+T+'³ = '+f2(S0)+' + '+f2(Sperfect(T))+' = '+f2(tot)+' J/(mol·K).')};
+});
+
+/* =====================================================
+   TAB 5: Gibbs
+   ===================================================== */
+const dG=(H,S,T)=>H-T*S/1000;
+function draw5(){
+  const c=$('c5'),g=fit(c,220),W=c.width,H=220;
+  const dH=+$('g_h').value,dS=+$('g_s').value,T=+$('g_t').value;setT('g_hv',sgn(dH));setT('g_sv',sgn(dS));setT('g_tv',T);
+  const px=44,pw=W-px-10,py=14,ph=H-48,ymax=500,X=t=>px+pw*(t-100)/900,Y=v=>py+ph/2-v/ymax*ph/2;
+  g.strokeStyle='#44546f';g.lineWidth=1;g.beginPath();g.moveTo(px,py);g.lineTo(px,py+ph);g.stroke();
+  g.strokeStyle='#9fb0cc';g.beginPath();g.moveTo(px,Y(0));g.lineTo(px+pw,Y(0));g.stroke();
+  g.fillStyle='#9fb0cc';g.font='11px system-ui';g.textAlign='right';g.fillText('ΔG = 0',px-3,Y(0)+4);g.fillText('+500',px-3,py+8);g.fillText('−500',px-3,py+ph);g.textAlign='left';g.fillText('T: 100 K',px,H-6);g.textAlign='right';g.fillText('1000 K',px+pw,H-6);
+  // spontaneous band
+  for(let i=0;i<pw;i++){const t=100+900*i/pw;g.fillStyle=dG(dH,dS,t)<0?'rgba(61,220,151,.45)':'rgba(255,107,107,.35)';g.fillRect(px+i,py+ph+4,1,8)}
+  g.strokeStyle='#ffb84d';g.lineWidth=2.5;g.beginPath();g.moveTo(X(100),Y(dG(dH,dS,100)));g.lineTo(X(1000),Y(dG(dH,dS,1000)));g.stroke();
+  const ts=dS!=0?dH/dS*1000:null,L=HID.g5;
+  if(!L){if(ts&&ts>=100&&ts<=1000){g.fillStyle='#fff';g.beginPath();g.arc(X(ts),Y(0),5,0,6.3);g.fill();g.textAlign='center';g.fillText('T* = '+f0(ts)+' K',X(ts),Y(0)-10)}
+    g.fillStyle='#4da3ff';g.beginPath();g.arc(X(T),Y(dG(dH,dS,T)),6,0,6.3);g.fill()}
+  else{g.fillStyle='#9fb0cc';g.textAlign='center';g.fillText(LOCK,px+pw/2,py+16)}
+  const G=dG(dH,dS,T);
+  let cls;const lo=dG(dH,dS,100)<0,hi=dG(dH,dS,1000)<0;cls=lo&&hi?'Spontaneous at all T':(!lo&&!hi?'Not spontaneous at any T':(lo?'Spontaneous only at LOW T':'Spontaneous only at HIGH T'));
+  put('r5',[['ΔG = ΔH − TΔS',L?'?':f1(G)+' kJ/mol'],['At this T',L?'?':(G<0?'Spontaneous ✅':'Not spontaneous ❌')],['Crossover T* = ΔH/ΔS',L?'?':(ts&&ts>0?f0(ts)+' K':'none (signs differ)')],['100–1000 K range',L?'?':cls]]);
+}
+const CLS5=['Spontaneous at all T','Not spontaneous at any T','Spontaneous only at LOW T','Spontaneous only at HIGH T'];
+Game('g5','Spontaneity detective','ΔG = ΔH − TΔS (kJ/mol; convert ΔS from J to kJ!). The lab hides ΔG, the verdict and T* during a round.',
+function(L){
+  if(L==0){
+    const sH=pick([-1,1]),sS=pick([-1,1]);let H,S;
+    if(sH==sS){const Ts=pick([300,400,500,600,800]),S1=pick([50,100,150,200]);S=sS*S1;H=sH*Ts*S1/1000}else{H=sH*rnd(2,15)*10;S=sS*rnd(2,25)*10}
+    const lo=dG(H,S,100)<0,hi=dG(H,S,1000)<0;const cls=lo&&hi?CLS5[0]:(!lo&&!hi?CLS5[1]:(lo?CLS5[2]:CLS5[3]));
+    const why={0:'ΔH < 0 and ΔS > 0 make ΔG negative at every temperature.',1:'ΔH > 0 and ΔS < 0 make ΔG positive at every temperature.',2:'ΔH < 0 and ΔS < 0: the −TΔS term is positive and grows with T, so only low temperatures win.',3:'ΔH > 0 and ΔS > 0: the −TΔS term is negative and grows with T, so high temperatures win.'}[CLS5.indexOf(cls)];
+    return {task:'A reaction has ΔH = '+sgn(f1(H)).replace('+-','-')+' kJ/mol and ΔS = '+sgn(S)+' J/(mol·K). When is it spontaneous (100–1000 K)?',hint:'ΔG = ΔH − TΔS. Think about the sign of each term, and whether the −TΔS term helps or hurts as T rises.',options:choice(cls,CLS5,why)};
+  }
+  if(L==1){
+    let H,S,T,G;do{H=rnd(-15,15)*10;S=rnd(-25,25)*10||50;T=rnd(2,9)*100;G=dG(H,S,T)}while(Math.abs(G)<0.5);const fm=x=>(x>0?'+':'')+f1(x)+' kJ/mol';
+    return {task:'ΔH = '+H+' kJ/mol and ΔS = '+S+' J/(mol·K). What is ΔG at '+T+' K?',hint:'TΔS must be in kJ: divide J by 1000 first.',
+      options:choice(fm(G),[fm(H+T*S/1000),fm(H-T*S),fm(-G),fm(H-S/1000*T/10)],'ΔG = '+H+' − ('+T+' × '+S+'/1000) = '+H+' − '+f1(T*S/1000)+' = '+f1(G)+' kJ/mol, '+(G<0?'so it IS spontaneous.':'so it is NOT spontaneous.'))};
+  }
+  const sg=pick([-1,1]),Ts=pick([300,400,500,600,800]),S1=pick([50,100,150,200]),S=sg*S1,H=sg*Ts*S1/1000;
+  const correct=(sg>0?'Spontaneous above ':'Spontaneous below ')+Ts+' K',opp=(sg>0?'Spontaneous below ':'Spontaneous above ')+Ts+' K';
+  return {task:'A reaction has ΔH = '+sgn(f1(H)).replace('+-','-')+' kJ/mol and ΔS = '+sgn(S)+' J/(mol·K). Which statement is true?',hint:'At the crossover ΔG = 0, so T* = ΔH/ΔS (convert ΔS to kJ). Then check which side makes ΔG negative.',
+    options:choice(correct,[opp,(sg>0?'Spontaneous above ':'Spontaneous below ')+(Ts/1000)+' K',(sg>0?'Spontaneous below ':'Spontaneous above ')+(Ts/1000)+' K',(sg>0?'Spontaneous above ':'Spontaneous below ')+Ts*2+' K'],'T* = ΔH/ΔS = '+f1(H)+'/('+S/1000+') = '+Ts+' K. '+(sg>0?'ΔH > 0 and ΔS > 0, so −TΔS wins at high T.':'ΔH < 0 and ΔS < 0, so ΔH wins at low T.'))};
+});
+
+/* ---------- main loop ---------- */
+const DR=[['t0',draw0],['t1',draw1],['t2',draw2],['t3',draw3],['t4',draw4],['t5',draw5]];
+window.onerror=(m)=>{window.__err=(window.__err||[]).concat(String(m))};
+function loop(t){DR.forEach(([id,fn])=>{if(!$(id).hidden)fn(t)});requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script></body></html>
