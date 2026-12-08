@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chemistry Arcade</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1026;--card:#161d3d;--line:#2c376b;--ink:#eef1ff;--mut:#a9b3e0;--acc:#5ee7df;--hot:#ffb648;--ok:#57e389;--no:#ff7b86}
+body{margin:0;background:radial-gradient(circle at 80% 0,#2b2260,var(--bg) 55%) fixed var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:16px}h1{margin:4px 0;font-size:1.9rem}h2{font-size:1.15rem;margin:0 0 6px}p{margin:6px 0}
+select{max-width:100%}button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 13px;min-height:42px;cursor:pointer}
+button.on{background:var(--acc);color:#06202a;font-weight:600}button:disabled{opacity:.55}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center}.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;min-width:0}
+label{display:block;margin:8px 0}input[type=range]{width:100%;accent-color:var(--acc);min-height:32px}
+.big{font-size:1.5rem;font-weight:700;color:var(--acc)}.game{border-color:var(--hot)}.good{color:var(--ok)}.bad{color:var(--no)}[hidden]{display:none!important}.task{white-space:pre-line}
+</style>
+</head>
+<body>
+<main>
+<h1>🕹️ Chemistry Arcade</h1>
+<p class="mut">Experiment with each simulation, then beat its 5-round game.</p>
+<div class="row" id="tabs"><button data-t="gas" class="on">🎈 Gas laws</button><button data-t="stoich">🧪 Recipe factory</button><button data-t="bond">🧲 Bond polarity</button><button data-t="bal">⚖️ Balancing</button><button data-t="equil">🔁 Equilibrium</button><button data-t="titr">💧 Titration</button><button data-t="rates">⏱️ Reaction rates</button><button data-t="trend">🧭 Periodic trends</button><button data-t="vsepr">🔷 VSEPR shapes</button></div>
+
+<section id="gas">
+ <style>#box{width:100%;height:240px;display:block;border-radius:12px;background:#080d24}</style>
+ <div class="card"><canvas id="box" aria-label="Gas particles in a piston"></canvas>
+  <p class="big" id="pOut" aria-live="polite"></p>
+  <label>🌡️ Temperature: <b id="tV"></b><input type="range" id="T" min="100" max="600" step="10" value="300"></label>
+  <label>📦 Volume: <b id="vV"></b><input type="range" id="V" min="5" max="30" step="1" value="20"></label>
+  <label>⚪ Amount of gas: <b id="nV"></b><input type="range" id="n" min="0.5" max="2" step="0.1" value="1"></label>
+  <p class="mut">PV = nRT. Hotter particles move faster; less space means more wall hits.</p></div>
+ <div class="card game" data-g="gas"></div>
+</section>
+
+<section id="stoich" hidden>
+ <style>.mols{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;align-items:center}.mol{display:inline-flex;background:#0a0f2b;border-radius:20px;padding:3px 6px}.mol i{width:18px;height:18px;border-radius:50%;margin:0 -2px;box-shadow:inset -4px -4px 6px #0008}</style>
+ <div class="card"><select id="rx" aria-label="Choose a reaction"></select><p class="big" id="eq"></p>
+  <label><span id="aL"></span><input type="range" id="a" min="0" max="12" value="4"></label>
+  <label><span id="bL"></span><input type="range" id="b" min="0" max="12" value="4"></label>
+  <h2>Before</h2><div class="mols" id="before"></div><h2>After ⚡</h2><div class="mols" id="after"></div><p id="lim" aria-live="polite"></p></div>
+ <div class="card game" data-g="stoich"></div>
+</section>
+
+<section id="bond" hidden>
+ <style>#cloud{width:100%;display:block}</style>
+ <div class="card"><div class="row"><select id="x" aria-label="First atom"></select> bonded to <select id="y" aria-label="Second atom"></select></div>
+  <svg id="cloud" viewBox="0 0 360 180" role="img" aria-label="Electron sharing picture"></svg>
+  <p class="big" id="kind" aria-live="polite"></p><p id="why"></p>
+  <p class="mut">Guide used here: difference below 0.5 is nonpolar covalent, 0.5 to 1.7 is polar covalent, above 1.7 is ionic. Textbook cutoffs vary.</p></div>
+ <div class="card game" data-g="bond"></div>
+</section>
+<section id="bal" hidden>
+ <style>#scale{width:100%;display:block}.coef{display:flex;align-items:center;gap:10px;margin:6px 0}.coef span{flex:1;font-size:1.2rem}.coef b{min-width:28px;text-align:center;font-size:1.4rem;color:var(--hot)}.coef button{min-width:44px}
+ #counts{width:100%;border-collapse:collapse;text-align:center}#counts td,#counts th{border-bottom:1px solid var(--line);padding:5px}</style>
+ <div class="card"><select id="eqs" aria-label="Choose an equation"></select><p class="big" id="eqShow" aria-live="polite"></p>
+  <p class="mut">Change only the big numbers (coefficients), never the small subscripts.</p><div id="coefs"></div>
+  <svg id="scale" viewBox="0 0 360 170" role="img" aria-label="Balance scale"></svg>
+  <table id="counts"></table><p id="balMsg" aria-live="polite"></p></div>
+ <div class="card game" data-g="bal"></div>
+</section>
+<section id="equil" hidden>
+ <style>#eqTank,#eqChart{width:100%;display:block;border-radius:12px;background:#080d24}#eqBtns{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}#eqBtns span{grid-column:1/-1}#eqRead{font-weight:700;color:var(--hot)}</style>
+ <div class="card"><select id="eqRx" aria-label="Choose a reaction"></select>
+  <canvas id="eqTank" height="150" aria-label="Particles in a tank"></canvas>
+  <p id="eqRead"></p><canvas id="eqChart" height="130" aria-label="Concentration over time"></canvas>
+  <p class="mut">Graph: concentration over time. Dashed lines mark each change you make.</p>
+  <h2>Stress the system</h2><div id="eqBtns"></div>
+  <label>🌡️ Temperature: <b id="eqTL"></b><input type="range" id="eqT" min="250" max="400" step="10" value="300"></label>
+  <label>📦 Volume: <b id="eqVL"></b><input type="range" id="eqV" min="0.5" max="2" step="0.1" value="1"></label>
+  <div class="row"><button id="eqCat">🧫 Catalyst: off</button><button id="eqReset">↺ Reset</button></div>
+  <p class="mut">K = products ÷ reactants at equilibrium. Q is the same ratio right now. If Q &lt; K the reaction runs right; if Q &gt; K, left. Temperature effects are scaled down for classroom viewing.</p></div>
+ <div class="card game" data-g="equil"></div>
+</section>
+<section id="titr" hidden>
+ <style>#tiFlask{width:100%;max-height:300px;display:block}#tiChart{width:100%;display:block;border-radius:12px;background:#080d24}#tiBtns button{flex:1;min-width:84px}#tiRead{font-weight:700;color:var(--hot)}</style>
+ <div class="card"><div class="row"><select id="tiType" aria-label="Titration type"></select><select id="tiInd" aria-label="Indicator"></select></div>
+  <svg id="tiFlask" viewBox="0 0 300 250" role="img" aria-label="Buret above a flask of indicator solution"></svg>
+  <p id="tiRead" aria-live="polite"></p><p id="tiNote" class="mut"></p>
+  <div class="row" id="tiBtns"><button data-v="5">+5 mL</button><button data-v="1">+1 mL</button><button data-v="0.1">+0.1 mL</button><button data-v="0.05">💧 1 drop</button></div>
+  <div class="row"><button id="tiShow">📈 Show full curve: off</button><button id="tiReset">↺ Refill</button></div>
+  <canvas id="tiChart" height="210" aria-label="pH versus volume of titrant"></canvas>
+  <p class="mut">All solutions are 0.100 M, with 25.0 mL in the flask. The shaded band on the graph is the pH range where the chosen indicator changes color.</p></div>
+ <div class="card game" data-g="titr"></div>
+</section>
+<section id="rates" hidden>
+ <style>#rcBox{width:100%;height:220px;display:block;border-radius:12px;background:#080d24}#rcChart{width:100%;display:block;border-radius:12px;background:#080d24;margin-top:8px}</style>
+ <div class="card"><canvas id="rcBox" height="220" aria-label="Colliding particles"></canvas><p class="big" id="rcRead"></p>
+  <canvas id="rcChart" height="120" aria-label="Product formed over time"></canvas>
+  <label>🌡️ Temperature: <b id="rcTL"></b><input type="range" id="rcT" min="200" max="450" step="10" value="300"></label>
+  <label>🟠 Particles of A: <b id="rcAL"></b><input type="range" id="rcA" min="10" max="50" value="30"></label>
+  <label>🔵 Particles of B: <b id="rcBL"></b><input type="range" id="rcB" min="10" max="50" value="30"></label>
+  <div class="row"><button id="rcCat">🧫 Catalyst: off</button><button id="rcRestart">↺ Restart</button></div>
+  <p class="mut">A + B → C (purple). A collision only reacts if the particles hit hard enough. Hotter means faster and harder hits, more particles means more collisions, and a catalyst lowers the energy needed. Changing particle counts restarts the experiment.</p></div>
+ <div class="card game" data-g="rates"></div>
+</section>
+<section id="trend" hidden>
+ <style>#trGrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}#trGrid button{padding:2px;min-height:46px;border-radius:8px;border:1px solid #0006;line-height:1.15;font-size:.62rem}#trGrid b{display:block;font-size:1.02rem}#trGrid .hl{outline:3px solid #fff}#trGrid .sel{outline:3px solid var(--acc)}#trGrid i{visibility:hidden}</style>
+ <div class="card"><div class="row" id="trChips"></div><div id="trGrid" role="group" aria-label="Periodic table, main-group elements"></div>
+  <div class="row"><span class="mut" id="trLo"></span><span style="flex:1;height:10px;border-radius:5px;background:linear-gradient(90deg,#2a3a9a,#ffb648)"></span><span class="mut" id="trHi"></span></div>
+  <p id="trInfo" aria-live="polite"></p><p class="mut" id="trRule"></p>
+  <p class="mut">Main-group elements only (transition metals skipped). Noble-gas radii are rough estimates, and noble gases without a known electronegativity are grey.</p></div>
+ <div class="card game" data-g="trend"></div>
+</section>
+<section id="vsepr" hidden><style>
+#vsepr .grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}@media(max-width:700px){#vsepr .grid{grid-template-columns:minmax(0,1fr)}}
+#vsepr canvas.stage{width:100%;aspect-ratio:1;display:block;touch-action:none;cursor:grab;border-radius:12px;background:radial-gradient(circle,#26336e,#0a0f28 72%)}
+#vsepr .shape{font-size:1.6rem;font-weight:700;color:var(--acc)}#vsepr dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0}#vsepr dt{color:var(--mut)}#vsepr dd{margin:0}
+#vsepr .step{display:flex;align-items:center;gap:10px;margin:8px 0}#vsepr .step b{font-size:1.5rem;min-width:28px;text-align:center}#vsepr .step span{flex:1}
+#vs_quiz{max-width:560px;margin:10px auto}#vs_qimg{max-width:320px;margin:auto}#vs_opts{display:grid;gap:8px;margin:10px 0}#vs_opts button{text-align:left}
+#vs_opts .right{border-color:var(--ok);background:#143f2c}#vs_opts .wrong{border-color:var(--no);background:#4a1d2a}#vsepr progress{width:100%;accent-color:var(--hot)}
+#vs_dots{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}#vs_dots i{font-style:normal;font-size:.75rem;text-align:center;border:1px solid var(--line);border-radius:6px}#vs_dots .right{border-color:var(--ok);background:#143f2c}#vs_dots .wrong{border-color:var(--no);background:#4a1d2a}#vs_dots .now{border:2px solid var(--hot)}
+</style><p class="mut"><b>VSEPR:</b> electron groups push each other as far apart as they can, and that decides the shape of a molecule.</p>
+
+
+<p class="mut"><b>Valence Shell Electron Pair Repulsion:</b> electron groups around a central atom push each other as far apart as they can. That push decides the molecule's shape.</p>
+<div class="row" id="vs_tabs"><button data-t="explore" class="on">🔭 Explore</button><button data-t="build">🛠️ Build</button><button data-t="quiz">🏆 Quiz</button></div>
+
+<section id="vs_lab">
+ <div id="vs_picker" class="row"></div>
+ <div id="vs_builder" class="card" hidden style="margin-bottom:12px">
+  <h2>Add electron groups to the central atom</h2>
+  <div class="step"><span>🔗 Bonded atoms (X)</span><button data-k="n" data-d="-1" aria-label="Remove bonded atom">−</button><b id="vs_nN"></b><button data-k="n" data-d="1" aria-label="Add bonded atom">+</button></div>
+  <div class="step"><span>☁️ Lone pairs (E)</span><button data-k="e" data-d="-1" aria-label="Remove lone pair">−</button><b id="vs_nE"></b><button data-k="e" data-d="1" aria-label="Add lone pair">+</button></div>
+  <p class="mut" id="vs_msg">2 to 6 groups in total. Watch them push apart!</p>
+ </div>
+ <div class="grid">
+  <div class="card">
+   <canvas class="stage" id="vs_view" aria-label="3D molecule model, drag to rotate"></canvas>
+   <div class="row"><button id="vs_bAng" class="on">📐 Angles</button><button id="vs_bLp" class="on">☁️ Lone pairs</button><button id="vs_bSpin" class="on">🔄 Spin</button><button id="vs_bShake">💥 Shake</button></div>
+   <p class="mut">Drag to rotate. Press Shake to scramble the groups and watch them repel back into place.</p>
+  </div>
+  <div class="card" id="vs_info" aria-live="polite"></div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h2>How to predict any shape</h2>
+  <p>1. Draw the Lewis structure. 2. Count groups on the central atom: each bond (single, double or triple) is <b>one</b> group, and each lone pair is one. 3. Spread the groups apart. 4. Name the shape from the <b>atoms only</b>.</p>
+  <p class="mut">🎈 Think of balloons tied at one knot: they naturally shove each other apart. Lone pairs are the "fatter balloons", so they squeeze bond angles smaller.</p>
+ </div>
+</section>
+
+
+<section id="vs_quiz" class="card" hidden>
+ <div class="row" id="vs_sets"><button data-s="class">📝 Class quiz</button><button data-s="shapes">🧩 Shape challenge</button></div>
+ <progress id="vs_prog" max="10" value="0" aria-label="Questions answered"></progress>
+ <div id="vs_dots" aria-label="Results by question"></div><p class="mut" id="vs_stats"></p>
+ <p class="mut" id="vs_qhead"></p><h2 id="vs_qtext"></h2>
+ <div id="vs_qimg"><canvas class="stage" id="vs_qview" aria-label="Mystery molecule"></canvas></div>
+ <div id="vs_opts"></div><p id="vs_why" aria-live="polite"></p>
+ <button id="vs_next" class="on" hidden>Next ➜</button> <button id="vs_reset">↺ Restart quiz</button>
+</section>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),rnd=a=>a[Math.random()*a.length|0],int=(a,b)=>a+(Math.random()*(b-a+1)|0);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let best={};try{best=JSON.parse(localStorage.getItem('chem-arcade-v1'))||{}}catch(e){}
+
+// One game engine: 5 rounds, one try each.
+// While a round is open, hide the live answer so students must work it out.
+const hidden={};
+function Game(id,title,intro,setup,refresh){
+ const el=document.querySelector(`[data-g=${id}]`);let round=0,score=0,hinted=false,lv=1;
+ el.innerHTML=`<h2>🏆 ${title}</h2><p class="mut">${intro}</p><div class="row"><label style="margin:0">Level <select class="lv" aria-label="Difficulty level"><option value="0">🟢 Easy</option><option value="1" selected>🟡 Medium</option><option value="2">🔴 Hard</option></select></label></div><progress max="5" value="0" style="width:100%" aria-label="Rounds completed"></progress><p class="stat mut"></p><p class="task"></p><div class="row opts"></div><button class="hint" hidden>💡 Hint (half points)</button><p class="hinttxt mut"></p><p class="fb" aria-live="polite"></p><button class="go on">Start game</button>`;
+ const q=s=>el.querySelector(s),bk=()=>id+'-'+lv,stat=()=>q('.stat').textContent=`Round ${Math.min(round,5)} of 5 · Score ${score}${best[bk()]===undefined?'':` · Best ${best[bk()]}/5`}`;
+ const done=(ok,msg)=>{hidden[id]=false;refresh&&refresh();q('.hint').hidden=true;q('progress').value=round;if(ok)score+=hinted?.5:1;
+  q('.fb').className='fb '+(ok?'good':'bad');q('.fb').textContent=(ok?'✅ ':'❌ ')+msg+(ok&&hinted?' (half points: hint used)':'');
+  q('.opts').querySelectorAll('button').forEach(b=>b.disabled=true);
+  if(round===5){best[bk()]=Math.max(best[bk()]||0,score);try{localStorage.setItem('chem-arcade-v1',JSON.stringify(best))}catch(e){}q('.fb').textContent+=` Final score: ${score}/5 ${'⭐'.repeat(Math.floor(score))}`}
+  stat();q('.go').textContent=round===5?'Play again':'Next round';q('.go').hidden=false};
+ q('.go').onclick=()=>{if(round===5){round=score=0;q('progress').value=0}round++;hinted=false;q('.fb').textContent='';q('.hinttxt').textContent='';q('.opts').replaceChildren();q('.go').hidden=true;stat();
+  const r=setup(lv);q('.task').textContent=r.task;hidden[id]=true;refresh&&refresh();
+  q('.hint').hidden=!r.hint;q('.hint').onclick=()=>{hinted=true;q('.hinttxt').textContent='💡 '+r.hint;q('.hint').hidden=true};
+  r.options.forEach(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>done(...fn());q('.opts').append(b)})};
+ q('.lv').onchange=e=>{lv=+e.target.value;round=score=0;hidden[id]=false;refresh&&refresh();q('progress').value=0;q('.task').textContent=q('.fb').textContent=q('.hinttxt').textContent='';q('.opts').replaceChildren();q('.hint').hidden=true;q('.go').textContent='Start game';q('.go').hidden=false;stat()};
+ stat();
+}
+
+// ---------- Gas laws ----------
+const R=0.08206,press=(n,T,V)=>n*R*T/V,box=$('box'),g=box.getContext('2d');
+const dots=[...Array(60)].map(()=>{const a=Math.random()*6.283;return{x:Math.random(),y:Math.random(),dx:Math.cos(a),dy:Math.sin(a)}});
+const gv=()=>({n:+$('n').value,T:+$('T').value,V:+$('V').value});
+function gasText(){const{n,T,V}=gv();$('tV').textContent=T+' K';$('vV').textContent=V+' L';$('nV').textContent=n.toFixed(1)+' mol';$('pOut').textContent=hidden.gas?'Pressure: ??? (calculate it!)':`Pressure: ${press(n,T,V).toFixed(2)} atm`}
+['T','V','n'].forEach(i=>$(i).oninput=gasText);gasText();
+function draw(){
+ const w=box.clientWidth,h=240;
+ if(w){if(box.width!==w){box.width=w;box.height=h}
+  const{n,T,V}=gv(),right=w*V/32,speed=(still?.3:1)*Math.sqrt(T)*.14,hue=240-(T-100)*.48;
+  g.clearRect(0,0,w,h);g.fillStyle='#8791c4';g.fillRect(right,0,12,h);g.fillRect(right+12,h/2-6,w,12);
+  g.fillStyle=`hsl(${hue} 90% 65%)`;
+  dots.slice(0,Math.round(n*30)).forEach(d=>{d.x+=d.dx*speed/right;d.y+=d.dy*speed/h;
+   if(d.x<0||d.x>1){d.dx*=-1;d.x=Math.max(0,Math.min(1,d.x))}if(d.y<0||d.y>1){d.dy*=-1;d.y=Math.max(0,Math.min(1,d.y))}
+   g.beginPath();g.arc(6+d.x*(right-12),6+d.y*(h-12),5,0,7);g.fill()})}
+ requestAnimationFrame(draw)}
+draw();
+Game('gas','Hit the target pressure','Set the sliders so the pressure is within the tolerance of the target. The reading is hidden: use P = nRT / V with R = 0.0821.',lv=>{
+ let n0,T0,V0,target,now=press(...Object.values(gv()));
+ do{n0=int(5,20)/10;T0=int(10,60)*10;V0=int(5,30);target=press(n0,T0,V0)}while(target<.5||target>8||Math.abs(target-now)/target<.3);
+ const tol=[.10,.05,.02][lv];
+ return{task:`🎯 Target: ${target.toFixed(2)} atm (within ±${Math.round(tol*100)}%)`,hint:`Try n = ${n0.toFixed(1)} mol and T = ${T0} K, then solve V = nRT ÷ P.`,options:[['Check my pressure',()=>{const p=press(...Object.values(gv())),ok=Math.abs(p-target)/target<=tol;return[ok,`You made ${p.toFixed(2)} atm.`]}]]}},gasText);
+
+// ---------- Stoichiometry ----------
+const AT={H:'#f2f4ff',O:'#ff4d5e',N:'#4d7cff',C:'#6b7280'};
+const RX=[
+ {eq:'2H₂ + O₂ → 2H₂O',a:['H₂',2,['H','H']],b:['O₂',1,['O','O']],p:[['H₂O',2,['H','O','H']]]},
+ {eq:'N₂ + 3H₂ → 2NH₃',a:['N₂',1,['N','N']],b:['H₂',3,['H','H']],p:[['NH₃',2,['H','N','H','H']]]},
+ {eq:'CH₄ + 2O₂ → CO₂ + 2H₂O',a:['CH₄',1,['H','H','C','H','H']],b:['O₂',2,['O','O']],p:[['CO₂',1,['O','C','O']],['H₂O',2,['H','O','H']]]}];
+const mols=(m,k)=>Array(k).fill(`<span class="mol" title="${m[0]}">${m[2].map(e=>`<i style="background:${AT[e]}"></i>`).join('')}</span>`).join('');
+function stoich(){const r=RX[$('rx').value],a=+$('a').value,b=+$('b').value,k=Math.floor(Math.min(a/r.a[1],b/r.b[1])),la=a-k*r.a[1],lb=b-k*r.b[1];
+ $('eq').textContent=r.eq;$('aL').textContent=`${r.a[0]} molecules: ${a}`;$('bL').textContent=`${r.b[0]} molecules: ${b}`;
+ $('before').innerHTML=mols(r.a,a)+mols(r.b,b);$('after').innerHTML=r.p.map(p=>mols(p,k*p[1])).join('')+mols(r.a,la)+mols(r.b,lb)||'Nothing';
+ const x=a/r.a[1],y=b/r.b[1];
+ $('lim').textContent=`Made: ${r.p.map(p=>k*p[1]+' '+p[0]).join(', ')}. Left over: ${la} ${r.a[0]}, ${lb} ${r.b[0]}. `+(!a&&!b?'':x===y?'Reactants are in the exact ratio.':`Limiting reactant: ${x<y?r.a[0]:r.b[0]}.`);
+ if(hidden.stoich){$('after').textContent='❓ Run the factory to find out';$('lim').textContent=''}}
+$('rx').innerHTML=RX.map((r,i)=>`<option value="${i}">${r.eq}</option>`).join('');['rx','a','b'].forEach(i=>$(i).oninput=stoich);stoich();
+Game('stoich','Zero-waste order','Set the sliders to fill each order with nothing left over.',lv=>{
+ const i=lv===0?int(0,1):int(0,2),r=RX[i],kmax=Math.floor(12/Math.max(r.a[1],r.b[1])),k=lv===0?int(1,Math.min(2,kmax)):lv===1?int(1,kmax):int(Math.max(1,kmax-1),kmax),p=r.p[0],want=k*p[1];
+ $('rx').value=i;$('a').value=0;$('b').value=0;stoich();
+ return{task:`📦 Order: make exactly ${want} ${p[0]} with zero leftovers.`,hint:`The coefficients in ${r.eq} are one batch. How many batches make ${want} ${p[0]}?`,options:[['Run the factory',()=>{const a=+$('a').value,b=+$('b').value,ok=a===k*r.a[1]&&b===k*r.b[1];return[ok,ok?'Perfect batch!':`You needed ${k*r.a[1]} ${r.a[0]} and ${k*r.b[1]} ${r.b[0]}.`]}]]}},stoich);
+
+// ---------- Bond polarity (Pauling electronegativity) ----------
+const EN={H:2.20,Li:.98,C:2.55,N:3.04,O:3.44,F:3.98,Na:.93,Mg:1.31,S:2.58,Cl:3.16,K:.82,Ca:1.00,Br:2.96};
+const KINDS=['Nonpolar covalent','Polar covalent','Ionic'];
+const classify=(x,y)=>{const d=Math.round(Math.abs(EN[x]-EN[y])*100)/100;return[d,d<.5?0:d<=1.7?1:2]};
+function bond(){const x=$('x').value,y=$('y').value,[d,k]=classify(x,y),s=(EN[y]-EN[x]),sh=Math.max(-70,Math.min(70,s*28));
+ const atom=(cx,e,ch)=>`<circle cx="${cx}" cy="90" r="30" fill="#34408a" stroke="#cfd6ff"/><text x="${cx}" y="97" fill="#fff" font-size="22" font-weight="700" text-anchor="middle">${e}</text><text x="${cx}" y="168" fill="#a9b3e0" font-size="14" text-anchor="middle">EN ${EN[e].toFixed(2)}</text><text x="${cx}" y="24" fill="#ffb648" font-size="20" text-anchor="middle">${ch}</text>`;
+ const sign=to=>k===0?'':k===2?(to?'−':'+'):(to?'δ−':'δ+');
+ $('cloud').innerHTML=`<ellipse cx="${180+sh}" cy="90" rx="${k===2?60:130-Math.abs(sh)*.5}" ry="56" fill="#5ee7df" opacity=".3"/>${atom(110,x,sign(s<0))}${atom(250,y,sign(s>0))}`;
+ $('kind').textContent=KINDS[k];$('why').textContent=`Electronegativity difference: ${d.toFixed(2)}. `+['The electrons are shared about equally.','The electrons spend more time near the more electronegative atom.','An electron is essentially transferred, forming oppositely charged ions.'][k]}
+for(const i of['x','y']){$(i).innerHTML=Object.keys(EN).map(e=>`<option>${e}</option>`).join('');$(i).oninput=bond}
+$('x').value='H';$('y').value='Cl';bond();
+const BPAIRS=[];{const ks=Object.keys(EN);ks.forEach((x,i)=>ks.slice(i).forEach(y=>BPAIRS.push([x,y])))}
+const bBorder=d=>Math.min(Math.abs(d-.5),Math.abs(d-1.7));
+let used=[];
+Game('bond','Bond sorter','Classify each bond. Think: metal or nonmetal? How different are they?',lv=>{
+ const fit=([x,y])=>{const b=bBorder(classify(x,y)[0]);return lv===0?b>.4:lv===1?b>.12:b>.04&&b<=.4};
+ let pool=BPAIRS.filter(fit).filter(q=>!used.includes(q.join()));if(!pool.length){used=[];pool=BPAIRS.filter(fit)}
+ const pr=rnd(pool);used.push(pr.join());const[x,y]=pr,[d,k]=classify(x,y);
+ return{task:`What kind of bond is ${x}–${y}?`,hint:`Electronegativity: ${x} = ${EN[x]}, ${y} = ${EN[y]}. Subtract them, then compare with 0.5 and 1.7.`,options:KINDS.map((n,i)=>[n,()=>{$('x').value=x;$('y').value=y;bond();return[i===k,`${x}–${y} is ${KINDS[k].toLowerCase()} (difference ${d.toFixed(2)}).`]}])}});
+
+// ---------- Balancing equations ----------
+// [level, reactants, products, smallest whole-number coefficients]
+const EQS=[
+[1,['H2','O2'],['H2O'],[2,1,2]],[1,['N2','H2'],['NH3'],[1,3,2]],[1,['H2','Cl2'],['HCl'],[1,1,2]],[1,['Na','Cl2'],['NaCl'],[2,1,2]],[1,['Mg','O2'],['MgO'],[2,1,2]],
+[2,['CH4','O2'],['CO2','H2O'],[1,2,1,2]],[2,['Al','O2'],['Al2O3'],[4,3,2]],[2,['KClO3'],['KCl','O2'],[2,2,3]],[2,['Zn','HCl'],['ZnCl2','H2'],[1,2,1,1]],[2,['Fe','O2'],['Fe2O3'],[4,3,2]],
+[3,['C3H8','O2'],['CO2','H2O'],[1,5,3,4]],[3,['C2H6','O2'],['CO2','H2O'],[2,7,4,6]],[3,['Fe2O3','CO'],['Fe','CO2'],[1,3,2,3]],[3,['Al','HCl'],['AlCl3','H2'],[2,6,2,3]],[3,['C6H12O6','O2'],['CO2','H2O'],[1,6,6,6]]];
+const MASS={H:1,C:12,N:14,O:16,Na:23,Mg:24.3,Al:27,Cl:35.5,K:39,Fe:55.8,Zn:65.4};
+const parse=f=>[...f.matchAll(/([A-Z][a-z]?)(\d*)/g)].map(m=>[m[1],+m[2]||1]);
+const sub=f=>f.replace(/\d/g,d=>'₀₁₂₃₄₅₆₇₈₉'[d]);
+let co=[];
+const side=(list,off)=>{const t={};list.forEach((f,i)=>parse(f).forEach(([e,k])=>t[e]=(t[e]||0)+k*co[i+off]));return t};
+const atoms=()=>{const[,r,p]=EQS[$('eqs').value];return[side(r,0),side(p,r.length)]};
+const isBalanced=()=>{const[l,r]=atoms();return Object.keys(l).every(e=>l[e]===r[e])};
+const lowest=()=>EQS[$('eqs').value][3].every((v,i)=>v===co[i]);
+function balance(){$('eqs').disabled=!!hidden.bal;const[,r,p]=EQS[$('eqs').value],all=[...r,...p],[L,Rt]=atoms(),hide=hidden.bal;
+ const part=(list,off)=>list.map((f,i)=>(co[i+off]>1?co[i+off]:'')+sub(f)).join(' + ');
+ $('eqShow').textContent=part(r,0)+' → '+part(p,r.length);
+ all.forEach((f,i)=>$('coefs').children[i].querySelector('b').textContent=co[i]);
+ const mass=t=>Object.entries(t).reduce((s,[e,k])=>s+MASS[e]*k,0),a=hide?0:Math.max(-14,Math.min(14,(mass(Rt)-mass(L))*.6)),dy=Math.sin(a*Math.PI/180)*120;
+ const pan=(x,y,label)=>`<path d="M${x} ${y}l-40 50h80z" fill="none" stroke="#8791c4"/><path d="M${x-45} ${y+50}q45 28 90 0z" fill="#5ee7df"/><text x="${x}" y="${y+86}" fill="#a9b3e0" font-size="13" text-anchor="middle">${label}</text>`;
+ $('scale').innerHTML=`<path d="M180 45L155 150h50z" fill="#34408a"/><line x1="60" y1="${50-dy}" x2="300" y2="${50+dy}" stroke="#ffb648" stroke-width="7" stroke-linecap="round"/><circle cx="180" cy="50" r="9" fill="#fff"/>${pan(60,50-dy,'Reactants')}${pan(300,50+dy,'Products')}${hide?'<text x="180" y="24" fill="#fff" font-size="22" text-anchor="middle">❓</text>':''}`;
+ $('counts').innerHTML=hide?'':'<tr><th>Atom</th><th>Left</th><th></th><th>Right</th></tr>'+Object.keys(L).map(e=>`<tr><th>${e}</th><td>${L[e]}</td><td class="${L[e]===Rt[e]?'good':'bad'}">${L[e]===Rt[e]?'✓ equal':'✗ not equal'}</td><td>${Rt[e]}</td></tr>`).join('');
+ $('balMsg').textContent=hide?'Count the atoms yourself. The scale is locked until you check.':!isBalanced()?'Not balanced yet.':lowest()?'🎉 Balanced!':'Balanced, but divide down to the smallest whole numbers.';}
+function load(){const[,r,p]=EQS[$('eqs').value];co=[...r,...p].map(()=>1);
+ $('coefs').innerHTML=[...r,...p].map((f,i)=>`<div class="coef"><span>${sub(f)} <small class="mut">${i<r.length?'reactant':'product'}</small></span><button data-i="${i}" data-d="-1" aria-label="Lower ${f}">−</button><b></b><button data-i="${i}" data-d="1" aria-label="Raise ${f}">+</button></div>`).join('');balance()}
+$('eqs').innerHTML=EQS.map(([lv,r,p],i)=>`<option value="${i}">${'⭐'.repeat(lv)} ${r.map(sub).join(' + ')} → ${p.map(sub).join(' + ')}</option>`).join('');
+$('eqs').onchange=load;
+$('coefs').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;co[i]=Math.max(1,Math.min(12,co[i]+ +e.target.dataset.d));balance()};
+load();
+let seen=[],turn=0;
+Game('bal','Balance master','Use the smallest whole numbers. Atom counts stay hidden until you check.',lv=>{
+ const level=lv===0?1:lv===1?[1,1,2,2,3][turn++%5]:[2,2,3,3,3][turn++%5];
+ let pool=[...EQS.keys()].filter(k=>EQS[k][0]===level&&!seen.includes(k));if(!pool.length){seen=[];pool=[...EQS.keys()].filter(k=>EQS[k][0]===level)}
+ const i=rnd(pool);seen.push(i);$('eqs').value=i;load();const q=EQS[i];
+ return{task:`${'⭐'.repeat(level)} Balance the equation shown above.`,hint:`Balance the element that appears in the fewest compounds first and leave O or H for last. The first coefficient is ${q[3][0]}.`,options:[['Check my balance',()=>{const ok=isBalanced()&&lowest();return[ok,ok?'Perfectly balanced!':`Correct coefficients, in order: ${q[3].join(', ')}.`]}]]}},()=>balance());
+
+// ---------- Equilibrium (Le Chatelier) ----------
+const RXE=[
+{t:'N₂O₄ ⇌ 2NO₂',R:[['N₂O₄',1]],P:[['NO₂',2]],dH:57,K:2,n0:[2,0]},
+{t:'N₂ + 3H₂ ⇌ 2NH₃',R:[['N₂',1],['H₂',3]],P:[['NH₃',2]],dH:-92,K:1.5,n0:[1,3,0]},
+{t:'H₂ + I₂ ⇌ 2HI',R:[['H₂',1],['I₂',1]],P:[['HI',2]],dH:-10,K:4,n0:[1,1,0]}];
+const ECOL=['#ff9f43','#5ee7df','#c792ff'],EPS=1e-9;
+const spc=r=>[...r.R.map(([a,c])=>[a,-c]),...r.P.map(([a,c])=>[a,c])];
+const Kt=(r,T)=>r.K*Math.exp(-r.dH*250/8.314*(1/T-1/300));
+const lnQ=(r,n,V)=>spc(r).reduce((t,[,v],i)=>t+v*Math.log(Math.max(n[i],EPS)/V),0);
+function xiEq(r,n,V,T){const sp=spc(r);let lo=-1e9,hi=1e9;sp.forEach(([,v],i)=>{if(v<0)hi=Math.min(hi,n[i]/-v);else lo=Math.max(lo,-n[i]/v)});
+ lo+=1e-9;hi-=1e-9;const lk=Math.log(Kt(r,T));for(let k=0;k<60;k++){const m=(lo+hi)/2;if(lnQ(r,n.map((x,i)=>x+sp[i][1]*m),V)<lk)lo=m;else hi=m}return(lo+hi)/2}
+const dirOf=st=>{const r=RXE[st.ri],d=lnQ(r,st.n,st.V)-Math.log(Kt(r,st.T));return d<-.03?'right':d>.03?'left':'none'};
+let E={ri:0,n:[],V:1,T:300,cat:false},hist=[],marks=[],eqAns='none';
+function settle(){const r=RXE[E.ri],x=xiEq(r,E.n,E.V,E.T);E.n=E.n.map((v,i)=>v+spc(r)[i][1]*x)}
+function eqSync(){$('eqV').value=E.V;$('eqT').value=E.T;$('eqVL').textContent=(+E.V).toFixed(1)+' L';$('eqTL').textContent=E.T+' K';$('eqCat').textContent='🧫 Catalyst: '+(E.cat?'on':'off');$('eqCat').classList.toggle('on',E.cat)}
+function eqLoad(i){E={ri:i,n:[...RXE[i].n0],V:1,T:300,cat:false};settle();hist=[];marks=[];eqSync();
+ $('eqBtns').innerHTML='<span class="mut">Add or remove 0.5 mol of:</span>'+spc(RXE[i]).map(([a],k)=>`<button data-k="${k}" data-d="1" style="border-color:${ECOL[k]}">+ ${a}</button><button data-k="${k}" data-d="-1" style="border-color:${ECOL[k]}">− ${a}</button>`).join('')}
+$('eqRx').innerHTML=RXE.map((r,i)=>`<option value="${i}">${r.t}  (${r.dH>0?'endothermic':'exothermic'})</option>`).join('');
+$('eqRx').onchange=()=>eqLoad(+$('eqRx').value);
+const mark=()=>marks.push(hist.length);
+$('eqBtns').onclick=e=>{const k=e.target.dataset.k;if(k===undefined)return;E.n[k]=Math.max(0,E.n[k]+.5*e.target.dataset.d);mark()};
+$('eqV').oninput=()=>{E.V=+$('eqV').value;mark();eqSync()};$('eqT').oninput=()=>{E.T=+$('eqT').value;mark();eqSync()};
+$('eqCat').onclick=()=>{E.cat=!E.cat;eqSync()};$('eqReset').onclick=()=>eqLoad(E.ri);
+const eqTank=$('eqTank'),tg=eqTank.getContext('2d'),eqChart=$('eqChart'),cg=eqChart.getContext('2d'),dotsE=[0,1,2].map(()=>[...Array(70)].map(()=>({x:Math.random(),y:Math.random(),a:Math.random()*6.28})));
+let frame=0;
+function eqFrame(){
+ if($('equil').hidden){requestAnimationFrame(eqFrame);return}
+ const r=RXE[E.ri],sp=spc(r),x=xiEq(r,E.n,E.V,E.T),k=1-Math.exp(-(E.cat?4:.5)*(E.T/300)/60);
+ E.n=E.n.map((v,i)=>Math.max(0,v+sp[i][1]*x*k));
+ if(frame++%4===0){hist.push(E.n.map(v=>v/E.V));if(hist.length>360){hist.shift();marks=marks.map(m=>m-1).filter(m=>m>=0)}}
+ const w=eqTank.clientWidth,H=150,right=w*E.V/2.2;
+ if(eqTank.width!==w){eqTank.width=eqChart.width=w}
+ tg.clearRect(0,0,w,H);tg.fillStyle='#8791c4';tg.fillRect(right,0,10,H);
+ const sp2=(still?.3:1)*Math.sqrt(E.T)*.012;
+ sp.forEach(([name],i)=>dotsE[i].slice(0,Math.min(70,Math.round(E.n[i]*18))).forEach(d=>{d.a+=(Math.random()-.5)*.6;d.x+=Math.cos(d.a)*sp2*w/right*.8;d.y+=Math.sin(d.a)*sp2*.8;
+  if(d.x<0||d.x>1){d.a=Math.PI-d.a;d.x=Math.max(0,Math.min(1,d.x))}if(d.y<0||d.y>1){d.a=-d.a;d.y=Math.max(0,Math.min(1,d.y))}
+  tg.fillStyle=ECOL[i];tg.beginPath();tg.arc(7+d.x*(right-14),7+d.y*(H-14),i===2||r.P.length>1&&i>0?4.5:5.5,0,7);tg.fill()}));
+ // graph
+ const CH=130,top=Math.max(1,...hist.flat())*1.1;cg.clearRect(0,0,w,CH);
+ cg.strokeStyle='#2c376b';cg.beginPath();cg.moveTo(30,6);cg.lineTo(30,CH-16);cg.lineTo(w-4,CH-16);cg.stroke();cg.fillStyle='#a9b3e0';cg.font='11px system-ui';cg.fillText(top.toFixed(1)+' M',0,12);
+ const px=i=>30+i*(w-36)/360;cg.setLineDash([4,4]);marks.forEach(m=>{cg.strokeStyle='#ffb648';cg.beginPath();cg.moveTo(px(m),6);cg.lineTo(px(m),CH-16);cg.stroke()});cg.setLineDash([]);
+ sp.forEach(([name],i)=>{cg.strokeStyle=ECOL[i];cg.fillStyle=ECOL[i];cg.lineWidth=2.5;cg.beginPath();hist.forEach((h,j)=>{const y=CH-16-h[i]/top*(CH-24);j?cg.lineTo(px(j),y):cg.moveTo(px(j),y)});cg.stroke();cg.fillText(name,36+i*70,CH-3)});
+ const Q=Math.exp(lnQ(r,E.n,E.V)),K=Kt(r,E.T),d=dirOf(E);
+ $('eqRead').textContent=`Q = ${Q.toFixed(2)}   K = ${K.toFixed(2)}   `+(d==='none'?'✓ at equilibrium':d==='right'?'Q < K → shifting right ▶ (toward products)':'Q > K → ◀ shifting left (toward reactants)');
+ requestAnimationFrame(eqFrame)}
+eqLoad(0);requestAnimationFrame(eqFrame);
+const stressOf=r=>{const sp=spc(r),L=[];sp.forEach(([a,v],i)=>{L.push({t:'n',i,q:1,label:`add more ${a}`},{t:'n',i,q:-.7,label:`remove most of the ${a}`})});
+ L.push({t:'V',v:.5,label:'squeeze the tank to half its volume'},{t:'V',v:2,label:'double the volume of the tank'},{t:'cat',label:'add a catalyst'});
+ if(Math.abs(r.dH)>=20)L.push({t:'T',v:400,label:'heat the mixture to 400 K'},{t:'T',v:250,label:'cool the mixture to 250 K'});return L};
+const applyE=(st,s)=>{if(s.t==='n')st.n[s.i]=Math.max(0,st.n[s.i]*(s.q<0?1+s.q:1)+(s.q>0?s.q:0));if(s.t==='V')st.V=s.v;if(s.t==='T')st.T=s.v;if(s.t==='cat')st.cat=true};
+const gasMoles=r=>[r.R.reduce((t,[,c])=>t+c,0),r.P.reduce((t,[,c])=>t+c,0)];
+let eqSeen=[];
+Game('equil','Predict the shift','The system starts at equilibrium. Predict what happens when it is stressed, then watch the tank respond.',lv=>{
+ const i=lv===0?0:rnd([0,1,2]);eqLoad(i);$('eqRx').value=i;
+ const r=RXE[i],okS=x=>lv===0?x.t==='n':lv===2?x.t!=='n':true;
+ let pool=stressOf(r).filter(okS).filter(x=>!eqSeen.includes(x.label));if(!pool.length){eqSeen=[];pool=stressOf(r).filter(okS)}
+ const s=rnd(pool);eqSeen.push(s.label);
+ const c={...E,n:[...E.n]};applyE(c,s);eqAns=dirOf(c);const dQ=lnQ(r,c.n,c.V)-Math.log(Kt(r,c.T)),[gr,gp]=gasMoles(r);
+ const why=s.t==='cat'?'A catalyst speeds up both directions equally, so the equilibrium position does not move.':
+  eqAns==='none'?`Both sides have ${gr} mole(s) of gas, so changing the volume does not change the balance.`:
+  `After this change Q is ${dQ<0?'less':'greater'} than K, so the reaction shifts ${eqAns==='right'?'right, toward products':'left, toward reactants'}.`;
+ const hint=s.t==='n'?'Adding a substance raises its side of the ratio, and the reaction runs to use it up. Removing does the opposite.':s.t==='V'?`Count gas molecules: ${gr} on the left, ${gp} on the right. Squeezing favors the side with fewer.`:s.t==='T'?`This reaction is ${r.dH>0?'endothermic: treat heat as a reactant':'exothermic: treat heat as a product'}.`:'Does a catalyst change K, or only the speed?';
+ const opt=(lab,key)=>[lab,()=>{applyE(E,s);eqSync();mark();return[eqAns===key,why]}];
+ return{task:`${r.t}: you ${s.label}. Which way does the equilibrium shift?`,hint,options:[opt('Right ▶ (more products)','right'),opt('◀ Left (more reactants)','left'),opt('No shift','none')]}});
+
+// ---------- Titration ----------
+const TT=[{t:'HCl (strong acid) titrated with NaOH',acid:1,Ka:0,a:'HCl',b:'NaOH'},{t:'Acetic acid (weak acid) titrated with NaOH',acid:1,Ka:1.8e-5,a:'CH₃COOH',b:'NaOH'},{t:'NaOH (strong base) titrated with HCl',acid:0,Ka:0,a:'NaOH',b:'HCl'}];
+const IND=[{n:'Phenolphthalein',lo:8.2,hi:10,c1:'#cfe3f5',c2:'#ff2d8f'},{n:'Methyl orange',lo:3.1,hi:4.4,c1:'#ff4b3e',c2:'#ffd23f'},{n:'Bromothymol blue',lo:6,hi:7.6,c1:'#ffd23f',c2:'#2f7bff'}];
+const EQV=25,lg=Math.log10;
+function phAt(T,V){const n0=2.5,nt=.1*V,Vt=25+V;
+ if(T.acid&&!T.Ka||!T.acid){const d=T.acid?n0-nt:nt-n0;if(Math.abs(d)<1e-9)return 7;const m=Math.abs(d)/Vt;return d>0?-lg(m):14+lg(m)}
+ // weak acid
+ const Ka=T.Ka,Kb=1e-14/Ka;if(nt===0){const c=n0/Vt;return-lg((-Ka+Math.sqrt(Ka*Ka+4*Ka*c))/2)}
+ if(nt<n0-1e-9)return-lg(Ka)+lg(nt/(n0-nt));
+ const ex=(nt-n0)/Vt,c=n0/Vt,oh=(ex+Math.sqrt(ex*ex+4*Kb*c))/2;return 14+lg(oh)}
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mixc=(a,b,t)=>'#'+hex(a).map((x,i)=>Math.round(x+(hex(b)[i]-x)*t).toString(16).padStart(2,'0')).join('');
+const indCol=(I,ph)=>mixc(I.c1,I.c2,Math.max(0,Math.min(1,(ph-I.lo)/(I.hi-I.lo))));
+let TV=0,TP=[];
+const TC=()=>TT[$('tiType').value],TI=()=>IND[$('tiInd').value],showCurve=()=>$('tiShow').dataset.on==='1';
+function titRender(){const T=TC(),I=TI(),h=hidden.titr,ph=phAt(T,TV);$('tiType').disabled=$('tiInd').disabled=!!h;
+ const col=indCol(I,ph),lvl=170-(TV/50)*0;const bur=Math.max(0,1-TV/50)*92;
+ $('tiFlask').innerHTML=`<rect x="140" y="8" width="20" height="100" rx="3" fill="none" stroke="#cfd6ff" stroke-width="2"/><rect x="142" y="${10+92-bur}" width="16" height="${bur}" fill="#7fb2ff" opacity=".8"/>`+[0,1,2,3,4].map(i=>`<line x1="140" x2="${i%2?148:152}" y1="${22+i*18}" y2="${22+i*18}" stroke="#cfd6ff"/>`).join('')+`<path d="M146 108h8v14h-8z" fill="#8791c4"/><path d="M122 150h56l55 85H67z" fill="none" stroke="#cfd6ff" stroke-width="2.5"/><path d="M93 195H207L233 235H67z" fill="${col}" opacity=".95"/><text x="150" y="246" fill="#a9b3e0" font-size="11" text-anchor="middle">flask: ${T.a}</text><text x="205" y="60" fill="#a9b3e0" font-size="11">buret: ${T.b}</text>`;
+ $('tiRead').textContent=`Added: ${TV.toFixed(2)} mL   `+(h?'pH hidden in game mode':`pH ${ph.toFixed(2)}`);
+ const near=Math.abs(TV-EQV)<.1;
+ $('tiNote').textContent=h?'Watch the color. The endpoint is where it first changes and stays changed.':near?'⚡ Equivalence point: moles of acid = moles of base.':TV>EQV+.1?'Past equivalence: excess titrant.':T.Ka&&TV>2&&TV<23?'Buffer region: both HA and A⁻ present, so pH changes slowly.':TV===0?'Add titrant to begin.':'Before equivalence.';
+ titChart(h)}
+function titChart(h){const c=$('tiChart'),w=c.clientWidth||340,H=210,g=c.getContext('2d');if(c.width!==w)c.width=w;g.clearRect(0,0,w,H);
+ const X=v=>36+v/50*(w-46),Y=p=>H-24-p/14*(H-34),I=TI(),T=TC();
+ g.fillStyle=mixc(I.c1,I.c2,.5)+'55';g.fillRect(36,Y(I.hi),w-46,Y(I.lo)-Y(I.hi));
+ g.strokeStyle='#2c376b';g.fillStyle='#a9b3e0';g.font='11px system-ui';g.textAlign='right';for(let p=0;p<=14;p+=2){g.beginPath();g.moveTo(36,Y(p));g.lineTo(w-10,Y(p));g.stroke();g.fillText(p,31,Y(p)+4)}
+ g.textAlign='center';for(let v=0;v<=50;v+=10)g.fillText(v,X(v),H-10);g.fillText('mL titrant',w/2,H-0);
+ if(h){g.fillStyle='#ffb648';g.font='15px system-ui';g.fillText('📈 Curve hidden during the game',w/2,H/2);return}
+ if(showCurve()){g.strokeStyle='#8791c488';g.setLineDash([3,3]);g.beginPath();for(let v=0;v<=50;v+=.1){const x=X(v),y=Y(phAt(T,v));v?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();g.setLineDash([]);g.strokeStyle='#ffb648';g.beginPath();g.moveTo(X(EQV),Y(14));g.lineTo(X(EQV),Y(0));g.stroke();g.fillStyle='#ffb648';g.fillText('equivalence',X(EQV),Y(0.8))}
+ g.strokeStyle='#5ee7df';g.lineWidth=3;g.beginPath();TP.forEach(([v,p],i)=>{i?g.lineTo(X(v),Y(p)):g.moveTo(X(v),Y(p))});g.stroke();g.lineWidth=1;
+ g.fillStyle='#fff';g.beginPath();g.arc(X(TV),Y(phAt(T,TV)),5,0,7);g.fill()}
+function titReset(){TV=0;TP=[[0,phAt(TC(),0)]];titRender()}
+$('tiType').innerHTML=TT.map((t,i)=>`<option value="${i}">${t.t}</option>`).join('');$('tiInd').innerHTML=IND.map((t,i)=>`<option value="${i}">${t.n}</option>`).join('');
+$('tiType').onchange=$('tiInd').onchange=titReset;$('tiReset').onclick=titReset;
+$('tiShow').dataset.on='0';$('tiShow').onclick=e=>{const on=showCurve()?'0':'1';e.target.dataset.on=on;e.target.textContent='📈 Show full curve: '+(on==='1'?'on':'off');e.target.classList.toggle('on',on==='1');titRender()};
+$('tiBtns').onclick=e=>{const v=+e.target.dataset.v;if(!v)return;const end=Math.min(50,Math.round((TV+v)*100)/100);for(let x=TV;x<end-1e-9;){x=Math.min(end,Math.round((x+.05)*100)/100);TP.push([x,phAt(TC(),x)])}TV=end;titRender()};
+titReset();
+let tiTurn=0;
+Game('titr','Catch the endpoint','Add titrant until the indicator first changes color permanently, then press Stop. Land within the tolerance shown.',lv=>{
+ const ti=(lv===2?[1,1,0,2,1]:[0,1,2,0,2])[tiTurn++%5],T=TT[ti],ind=ti===1?0:rnd([0,1,2]),tol=[.5,.25,.1][lv];
+ $('tiType').value=ti;$('tiInd').value=ind;titReset();
+ return{task:`🧪 ${T.t}, with ${IND[ind].n}. Add ${T.b} to the flask. Land within ±${tol} mL.`,hint:'Use +5 mL steps to get near 20 mL quickly, then switch to smaller steps. The color changes when moles of acid equal moles of base.',options:[['🛑 Stop: this is the endpoint',()=>{
+  const I=IND[ind],mid=(I.lo+I.hi)/2,changed=(phAt(T,TV)>mid)!==(phAt(T,0)>mid),err=TV-EQV,ok=changed&&Math.abs(err)<=tol+1e-9;
+  return[ok,ok?`Excellent! You stopped at ${TV.toFixed(2)} mL. The true endpoint is ${EQV.toFixed(1)} mL.`:!changed?`The flask had not changed color yet. You stopped at ${TV.toFixed(2)} mL; it changes at about ${EQV.toFixed(1)} mL.`:`You overshot: ${TV.toFixed(2)} mL versus ${EQV.toFixed(1)} mL. Use drops near the end.`]}]]}},titRender);
+
+// ---------- Reaction rates (collision theory) ----------
+const RC={T:300,a:30,b:30,cat:false},rcBox=$('rcBox'),rcg=rcBox.getContext('2d'),rcCh=$('rcChart'),rcc=rcCh.getContext('2d'),SIG=1.3,gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=Math.random();return(u-3)*1.414};
+let rp=[],rcF=0,rcHist=[],rcFlash=[],rcNeed=true,rcAns=1;
+function rcInit(){const w=rcBox.clientWidth||340,sc=Math.sqrt(RC.T/300)*SIG;rp=[];rcHist=[];rcF=0;rcFlash=[];rcNeed=false;
+ for(const[t,n]of[['A',RC.a],['B',RC.b]])for(let i=0;i<n;i++)rp.push({t,x:8+Math.random()*(w-16),y:8+Math.random()*204,vx:gauss()*sc,vy:gauss()*sc})}
+function rcLabels(){$('rcTL').textContent=RC.T+' K';$('rcAL').textContent=RC.a;$('rcBL').textContent=RC.b;$('rcCat').textContent='🧫 Catalyst: '+(RC.cat?'on':'off');$('rcCat').classList.toggle('on',RC.cat)}
+$('rcT').oninput=e=>{const f=Math.sqrt(+e.target.value/RC.T);RC.T=+e.target.value;rp.forEach(p=>{p.vx*=f;p.vy*=f});rcLabels()};
+$('rcA').oninput=e=>{RC.a=+e.target.value;rcLabels();rcInit()};$('rcB').oninput=e=>{RC.b=+e.target.value;rcLabels();rcInit()};
+$('rcCat').onclick=()=>{RC.cat=!RC.cat;rcLabels()};$('rcRestart').onclick=rcInit;rcLabels();
+function rcLoop(){
+ if($('rates').hidden||!rcBox.clientWidth){requestAnimationFrame(rcLoop);return}
+ const w=rcBox.clientWidth,H=220;if(rcBox.width!==w){rcBox.width=rcCh.width=w}if(rcNeed)rcInit();
+ const thr=1.6*4*SIG*SIG*(RC.cat?.4:1);
+ rp.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<6||p.x>w-6){p.vx*=-1;p.x=Math.max(6,Math.min(w-6,p.x))}if(p.y<6||p.y>H-6){p.vy*=-1;p.y=Math.max(6,Math.min(H-6,p.y))}});
+ for(let i=0;i<rp.length;i++)for(let j=i+1;j<rp.length;j++){const a=rp[i],b=rp[j];if(a.dead||b.dead)continue;const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2>=144||d2===0)continue;
+  const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,rvx=b.vx-a.vx,rvy=b.vy-a.vy,vn=rvx*nx+rvy*ny;if(vn>=0)continue;
+  if((a.t==='A'&&b.t==='B')||(a.t==='B'&&b.t==='A')){if(rvx*rvx+rvy*rvy>=thr){a.t='C';a.vx=(a.vx+b.vx)/2;a.vy=(a.vy+b.vy)/2;b.dead=true;rcFlash.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,l:14});continue}}
+  a.vx+=vn*nx;a.vy+=vn*ny;b.vx-=vn*nx;b.vy-=vn*ny}
+ rp=rp.filter(p=>!p.dead);
+ const nC=rp.filter(p=>p.t==='C').length;if(rcF++%6===0){rcHist.push(nC);if(rcHist.length>300)rcHist.shift()}
+ rcg.clearRect(0,0,w,H);const col={A:'#ff9f43',B:'#5ee7df',C:'#c792ff'};
+ rp.forEach(p=>{rcg.fillStyle=col[p.t];rcg.beginPath();rcg.arc(p.x,p.y,6,0,7);rcg.fill()});
+ rcFlash=rcFlash.filter(f=>f.l-->0);rcFlash.forEach(f=>{rcg.strokeStyle=`rgba(255,255,255,${f.l/14})`;rcg.lineWidth=2;rcg.beginPath();rcg.arc(f.x,f.y,8+(14-f.l)*1.2,0,7);rcg.stroke()});
+ const n=rcHist.length,rate=n>30?(rcHist[n-1]-rcHist[n-31])/3:0;$('rcRead').textContent=`Product C: ${nC} · Rate: ${rate.toFixed(1)} per second`;
+ const CH=120;rcc.clearRect(0,0,w,CH);rcc.strokeStyle='#2c376b';rcc.beginPath();rcc.moveTo(30,6);rcc.lineTo(30,CH-16);rcc.lineTo(w-4,CH-16);rcc.stroke();rcc.fillStyle='#a9b3e0';rcc.font='11px system-ui';rcc.fillText(Math.max(RC.a,RC.b),2,12);rcc.fillText('0',20,CH-18);rcc.fillText('time →  (products of C)',w/2-50,CH-3);
+ rcc.strokeStyle='#c792ff';rcc.lineWidth=2.5;rcc.beginPath();rcTop=Math.max(RC.a,RC.b);rcHist.forEach((c,i)=>{const x=30+i*(w-36)/300,y=CH-16-c/rcTop*(CH-24);i?rcc.lineTo(x,y):rcc.moveTo(x,y)});rcc.stroke();rcc.lineWidth=1;
+ requestAnimationFrame(rcLoop)}
+let rcTop=30;requestAnimationFrame(rcLoop);
+const CT=[200,250,300,350,400],CN=[15,30,45],rrate=c=>(c.n*c.n/900)*Math.exp(-1.6*(c.cat?.4:1)*300/c.T),cdesc=c=>`${c.T} K · ${c.n} particles of each reactant · ${c.cat?'with':'no'} catalyst`;
+Game('rates','Which flask is faster?','Two flasks hold the same reaction under different conditions. Pick the one that reacts faster.',lv=>{
+ let a,b,ra,rb,t=0,fav;
+ do{a={T:rnd(CT),n:rnd(CN),cat:Math.random()<.5};b={...a};
+  const vars=['T','n','cat'],pick=lv===0?[rnd(vars)]:lv===1?[...vars].sort(()=>Math.random()-.5).slice(0,2):vars;
+  pick.forEach(v=>{if(v==='cat')b.cat=!a.cat;else{let x;do x=rnd(v==='T'?CT:CN);while(x===a[v]);b[v]=x}});
+  fav=pick.map(v=>v==='cat'?(b.cat?1:-1):Math.sign(b[v]-a[v]));ra=rrate(a);rb=rrate(b)}
+ while(t++<400&&(Math.max(ra,rb)/Math.min(ra,rb)<(lv===2?1.15:1.3)||(lv===2&&!(fav.includes(1)&&fav.includes(-1)))));
+ const win=rb>ra?2:1;rcAns=win;const msg=`Relative rates: Flask 1 = ${ra.toFixed(2)}, Flask 2 = ${rb.toFixed(2)}.`;
+ return{task:`Flask 1: ${cdesc(a)}\nFlask 2: ${cdesc(b)}`,hint:'Rate rises with temperature (more collisions that are hard enough), with a catalyst (lowers the energy needed) and with concentration. Concentration counts twice, because both A and B matter. If changes pull in opposite directions, estimate which effect is bigger.',options:[['Flask 1',()=>[win===1,msg]],['Flask 2',()=>[win===2,msg]]]}});
+
+// ---------- Periodic trends ----------
+const PER=[
+[['H','Hydrogen',1,1,31,2.20,1312],['He','Helium',2,8,28,null,2372]],
+[['Li','Lithium',3,1,128,.98,520],['Be','Beryllium',4,2,96,1.57,900],['B','Boron',5,3,84,2.04,801],['C','Carbon',6,4,76,2.55,1086],['N','Nitrogen',7,5,71,3.04,1402],['O','Oxygen',8,6,66,3.44,1314],['F','Fluorine',9,7,57,3.98,1681],['Ne','Neon',10,8,58,null,2081]],
+[['Na','Sodium',11,1,166,.93,496],['Mg','Magnesium',12,2,141,1.31,738],['Al','Aluminum',13,3,121,1.61,578],['Si','Silicon',14,4,111,1.90,787],['P','Phosphorus',15,5,107,2.19,1012],['S','Sulfur',16,6,105,2.58,1000],['Cl','Chlorine',17,7,102,3.16,1251],['Ar','Argon',18,8,106,null,1521]],
+[['K','Potassium',19,1,203,.82,419],['Ca','Calcium',20,2,176,1.00,590],['Ga','Gallium',31,3,122,1.81,579],['Ge','Germanium',32,4,120,2.01,762],['As','Arsenic',33,5,119,2.18,947],['Se','Selenium',34,6,120,2.55,941],['Br','Bromine',35,7,120,2.96,1140],['Kr','Krypton',36,8,116,3.00,1351]],
+[['Rb','Rubidium',37,1,220,.82,403],['Sr','Strontium',38,2,195,.95,550],['In','Indium',49,3,142,1.78,558],['Sn','Tin',50,4,139,1.96,709],['Sb','Antimony',51,5,139,2.05,834],['Te','Tellurium',52,6,138,2.10,869],['I','Iodine',53,7,139,2.66,1008],['Xe','Xenon',54,8,140,2.60,1170]]];
+const ALL=PER.flatMap((row,pi)=>row.map(e=>({sym:e[0],name:e[1],Z:e[2],col:e[3],per:pi+1,v:[e[4],e[5],e[6]]})));
+const PROPS=[{n:'Atomic radius',u:'pm',rule:'Radius shrinks across a period (more protons pull the same shell in tighter) and grows down a group (each row adds a shell).'},{n:'Electronegativity',u:'',rule:'Electronegativity rises across a period and falls down a group. Fluorine is the highest.'},{n:'First ionization energy',u:'kJ/mol',rule:'Ionization energy rises across a period and falls down a group, with small dips at group 13 and group 16.'}];
+const grp=e=>e.col<=2?e.col:e.col+10,fmtV=(p,x)=>x==null?'n/a':p===1?x.toFixed(2):String(x);
+let trProp=0,trSel=null,trHL=[];
+function trRender(){const P=PROPS[trProp],h=hidden.trend,vals=ALL.map(e=>e.v[trProp]).filter(x=>x!=null),lo=Math.min(...vals),hi=Math.max(...vals);
+ $('trChips').innerHTML=PROPS.map((q,i)=>`<button data-p="${i}" class="${i===trProp?'on':''}" ${h?'disabled':''}>${q.n}</button>`).join('');
+ let html='';for(let r=0;r<5;r++)for(let c=1;c<=8;c++){const e=PER[r].find(x=>x[3]===c);
+  if(!e){html+='<i></i>';continue}const x=e[4+trProp],t=x==null?0:(x-lo)/(hi-lo),bg=h?'#252f63':x==null?'#3a3f55':mixc('#2a3a9a','#ffb648',t),fg=!h&&t>.55?'#1a1000':'#fff',cls=(trHL.includes(e[2])?' hl':'')+(trSel===e[2]?' sel':'');
+  html+=`<button data-z="${e[2]}" class="${cls}" style="background:${bg};color:${fg}" aria-label="${e[1]}"><b>${e[0]}</b>${h?'?':fmtV(trProp,x)}</button>`}
+ $('trGrid').innerHTML=html;$('trLo').textContent=`${fmtV(trProp,lo)}`;$('trHi').textContent=`${fmtV(trProp,hi)} ${P.u}`;$('trRule').textContent=h?'The values are hidden during the round.':P.rule;
+ const e=ALL.find(x=>x.Z===trSel);$('trInfo').textContent=h?'':e?`${e.name} (Z = ${e.Z}), period ${e.per}, group ${grp(e)}. Radius ${e.v[0]} pm · Electronegativity ${fmtV(1,e.v[1])} · Ionization energy ${e.v[2]} kJ/mol`:'Tap an element for details.'}
+$('trChips').onclick=e=>{const p=e.target.dataset.p;if(p!==undefined){trProp=+p;trRender()}};$('trGrid').onclick=e=>{const b=e.target.closest('[data-z]');if(b&&!hidden.trend){trSel=+b.dataset.z;trRender()}};trRender();
+let trAns=0;
+function trPool(lv,p){const L=ALL.filter(e=>e.v[p]!=null&&!(p===0&&e.col===8)),out=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const x=L[i].v[p],y=L[j].v[p],rel=Math.abs(x-y)/Math.max(x,y);if(lv===0?rel>=.4:lv===1?rel>=.15&&rel<.4:rel>=.03&&rel<.15)out.push([L[i],L[j]])}return out}
+Game('trend','Higher or lower','Pick the element with the larger or smaller value. Values are hidden during each round.',lv=>{
+ const p=int(0,2);let[a,b]=rnd(trPool(lv,p));if(Math.random()<.5)[a,b]=[b,a];const big=Math.random()<.5,x=a.v[p],y=b.v[p],win=(big?x>y:x<y)?a:b;trAns=win===a?0:1;trProp=p;trHL=[];
+ const u=PROPS[p].u?' '+PROPS[p].u:'',msg=`${a.sym} = ${fmtV(p,x)}${u} and ${b.sym} = ${fmtV(p,y)}${u}. ${win.sym} is ${big?'larger':'smaller'}.`;
+ return{task:`Which has the ${big?'LARGER':'SMALLER'} ${PROPS[p].n.toLowerCase()}?`,hint:`${PROPS[p].rule} ${a.sym}: period ${a.per}, group ${grp(a)}. ${b.sym}: period ${b.per}, group ${grp(b)}.`,options:[a,b].map(e=>[`${e.sym} · ${e.name}`,()=>{trHL=[a.Z,b.Z];return[e===win,msg]}])}},trRender);
+
+// ---------- VSEPR shapes (merged from the VSEPR Shape Lab) ----------
+(function(){
+
+const R=Math.PI/180,s=d=>Math.sin(d*R),c=d=>Math.cos(d*R);
+const ring=(k,t,off=90)=>[...Array(k)].map((_,i)=>[s(t)*c(off+i*360/k),-c(t),s(t)*s(off+i*360/k)]);
+const nh=Math.asin(Math.sqrt((1-c(107))/1.5))/R;
+const COL={H:'#f2f4ff',C:'#6b7280',N:'#4d7cff',O:'#ff4d5e',F:'#7be069',Cl:'#35c96f',Be:'#c4e86b',B:'#ffb59a',S:'#ffd43b',P:'#ff9330',Br:'#b3533a',Xe:'#38c6d9'};
+// n = bonded atoms, e = lone pairs, b = bond directions, l = lone-pair directions
+const M=[
+{n:2,e:0,f:'CO₂',A:'C',X:'O',o:2,name:'Linear',ang:'180°',b:[[1,0,0],[-1,0,0]],l:[],pairs:[[0,1]],fact:'Each double bond counts as one group, so carbon has just two. They sit on opposite sides.'},
+{n:3,e:0,f:'BF₃',A:'B',X:'F',name:'Trigonal planar',ang:'120°',b:[[0,1,0],[s(120),c(120),0],[s(240),c(240),0]],l:[],pairs:[[0,1]],fact:'A flat triangle. Boron is happy with only six valence electrons here.'},
+{n:2,e:1,f:'SO₂',A:'S',X:'O',o:2,name:'Bent',ang:'about 119°',b:[[s(59.5),-c(59.5),0],[-s(59.5),-c(59.5),0]],l:[[0,1,0]],pairs:[[0,1]],fact:'The lone pair pushes the two oxygens down, just under 120°.'},
+{n:4,e:0,f:'CH₄',A:'C',X:'H',name:'Tetrahedral',ang:'109.5°',b:[[0,1,0],...ring(3,70.53)],l:[],pairs:[[0,1]],fact:'Not a flat cross! Going 3D lets the four bonds get farther apart than 90°.'},
+{n:3,e:1,f:'NH₃',A:'N',X:'H',name:'Trigonal pyramidal',ang:'about 107°',b:ring(3,nh),l:[[0,1,0]],pairs:[[0,1]],fact:'Ammonia is a three-legged stool, with a lone pair sitting on top.'},
+{n:2,e:2,f:'H₂O',A:'O',X:'H',name:'Bent',ang:'about 104.5°',b:[[s(52.25),-c(52.25),0],[-s(52.25),-c(52.25),0]],l:[[0,c(55),s(55)],[0,c(55),-s(55)]],pairs:[[0,1]],fact:'Water\'s bent shape makes it polar, which is why it dissolves so many things.'},
+{n:5,e:0,f:'PCl₅',A:'P',X:'Cl',name:'Trigonal bipyramidal',ang:'90° and 120°',b:[[0,1,0],[0,-1,0],...ring(3,90)],l:[],pairs:[[0,2],[2,3]],fact:'Two kinds of positions: axial (top and bottom) and equatorial (around the middle).'},
+{n:4,e:1,f:'SF₄',A:'S',X:'F',name:'Seesaw',ang:'about 102° and 173°',b:[[-s(3.5),c(3.5),0],[-s(3.5),-c(3.5),0],[-c(50.8),0,s(50.8)],[-c(50.8),0,-s(50.8)]],l:[[1,0,0]],pairs:[[2,3],[0,1]],fact:'The lone pair takes a roomier equatorial spot.'},
+{n:3,e:2,f:'ClF₃',A:'Cl',X:'F',name:'T-shaped',ang:'about 87.5°',b:[[-1,0,0],[-c(87.5),s(87.5),0],[-c(87.5),-s(87.5),0]],l:[[.5,0,.866],[.5,0,-.866]],pairs:[[0,1]],fact:'Both lone pairs sit equatorially, leaving a letter T.'},
+{n:2,e:3,f:'XeF₂',A:'Xe',X:'F',name:'Linear',ang:'180°',b:[[0,1,0],[0,-1,0]],l:ring(3,90),pairs:[[0,1]],fact:'Three lone pairs form a belt around the middle and balance each other.'},
+{n:6,e:0,f:'SF₆',A:'S',X:'F',name:'Octahedral',ang:'90°',b:[[0,1,0],[0,-1,0],...ring(4,90,0)],l:[],pairs:[[0,2]],fact:'Six groups point to the corners of an octahedron (8 faces, 6 corners).'},
+{n:5,e:1,f:'BrF₅',A:'Br',X:'F',name:'Square pyramidal',ang:'about 85°',b:[[0,1,0],...[0,90,180,270].map(a=>[c(5)*c(a),s(5),c(5)*s(a)])],l:[[0,-1,0]],pairs:[[0,1]],fact:'A square base with one atom on top.'},
+{n:4,e:2,f:'XeF₄',A:'Xe',X:'F',name:'Square planar',ang:'90°',b:ring(4,90,0),l:[[0,1,0],[0,-1,0]],pairs:[[0,1]],fact:'The lone pairs sit opposite each other, flattening the atoms into a square.'}];
+const FAMILY={2:'Linear',3:'Trigonal planar',4:'Tetrahedral',5:'Trigonal bipyramidal',6:'Octahedral'};
+const $=id=>document.getElementById('vs_'+id),norm=v=>{const m=Math.hypot(...v)||1;return v.map(x=>x/m)};
+const show={ang:true,lp:true},still=matchMedia('(prefers-reduced-motion:reduce)').matches;let spin=!still;
+
+function Viewer(cv,labels){
+ const g=cv.getContext('2d'),V={m:M[3],rx:-.3,ry:.6,pos:[],drag:null,labels};
+ V.set=m=>{const old=V.pos;V.m=m;V.pos=[...m.b,...m.l].map((v,i)=>old[i]||norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]))};
+ // Shake: 1.2 s of violent jostling, then a slow, visible push back apart. Runs even with reduced motion, since the user asked for it.
+ V.t0=-1e9;V.shake=()=>V.t0=performance.now();
+ cv.onpointerdown=e=>{V.drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+ cv.onpointermove=e=>{if(!V.drag)return;V.ry+=(e.clientX-V.drag[0])*.01;V.rx+=(e.clientY-V.drag[1])*.01;V.drag=[e.clientX,e.clientY]};
+ cv.onpointerup=cv.onpointercancel=()=>V.drag=null;
+ V.draw=()=>{
+  const w=cv.clientWidth;if(!w)return;const d=devicePixelRatio||1;
+  if(cv.width!==Math.round(w*d))cv.width=cv.height=Math.round(w*d);
+  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,w);
+  const m=V.m,all=[...m.b,...m.l];
+  const age=performance.now()-V.t0,jolt=age<1200,settle=age<4000,ease=jolt?0:settle?.035:still?1:.07;
+  V.pos=V.pos.map((p,i)=>norm(p.map((x,k)=>x+(all[i][k]-x)*ease+(jolt?(Math.random()-.5)*.45:0))));
+  if(jolt)g.translate((Math.random()-.5)*w*.06,(Math.random()-.5)*w*.06);
+  if(spin&&!V.drag)V.ry+=.006;
+  const U=w*.31,rot=([x,y,z])=>{const X=x*Math.cos(V.ry)+z*Math.sin(V.ry),Z=z*Math.cos(V.ry)-x*Math.sin(V.ry);return[X,y*Math.cos(V.rx)-Z*Math.sin(V.rx),y*Math.sin(V.rx)+Z*Math.cos(V.rx)]};
+  const pr=p=>{const k=4/(4-p[2]);return[w/2+p[0]*U*k,w/2-p[1]*U*k,k]};
+  const ball=(p,r,el)=>{const[x,y,k]=pr(p),q=r*U*k,gr=g.createRadialGradient(x-q*.35,y-q*.4,q*.05,x,y,q);
+   gr.addColorStop(0,'#fff');gr.addColorStop(.3,COL[el]);gr.addColorStop(1,'#10142e');g.fillStyle=gr;g.beginPath();g.arc(x,y,q,0,7);g.fill();
+   if(V.labels){g.fillStyle='#fff';g.strokeStyle='#000b';g.lineWidth=3;g.font=`bold ${w*.045}px system-ui`;g.textAlign='center';g.textBaseline='middle';g.strokeText(el,x,y);g.fillText(el,x,y)}};
+  const items=[{z:0,f:()=>ball([0,0,0],.27,m.A)}];
+  m.b.forEach((_,i)=>{const v=rot(V.pos[i]),a=pr(v.map(x=>x*.18)),b=pr(v.map(x=>x*.95));
+   items.push({z:v[2]*.5,f:()=>{g.lineCap='round';for(const off of m.o===2?[-.04,.04]:[0]){const L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ox=-(b[1]-a[1])/L*off*w,oy=(b[0]-a[0])/L*off*w;
+     g.strokeStyle='#cfd6ff';g.lineWidth=w*(m.o===2?.018:.03);g.beginPath();g.moveTo(a[0]+ox,a[1]+oy);g.lineTo(b[0]+ox,b[1]+oy);g.stroke()}}});
+   items.push({z:v[2],f:()=>ball(v,m.X==='H'?.17:.22,m.X)})});
+  if(show.lp||!V.labels)m.l.forEach((_,j)=>{const v=rot(V.pos[m.b.length+j]);
+   items.push({z:v[2]*.7,f:()=>{const o=pr([0,0,0]),t=pr(v.map(x=>x*.68)),dx=t[0]-o[0],dy=t[1]-o[1],L=Math.hypot(dx,dy),h=w*.1;
+     g.save();g.translate((o[0]+t[0])/2,(o[1]+t[1])/2);g.rotate(Math.atan2(dy,dx));
+     g.fillStyle='rgba(190,130,255,.42)';g.strokeStyle='#d9b8ff';g.lineWidth=1.5;g.beginPath();g.ellipse(L*.12,0,Math.max(L*.62,h*.8),h*.8,0,0,7);g.fill();g.stroke();g.restore();
+     g.fillStyle='#fff';const px=-dy/(L||1)*w*.02,py=dx/(L||1)*w*.02;for(const q of[-1,1]){g.beginPath();g.arc(t[0]+q*px,t[1]+q*py,w*.01,0,7);g.fill()}}})});
+  items.sort((a,b)=>a.z-b.z).forEach(i=>i.f());
+  if(show.ang&&V.labels&&!jolt)m.pairs.forEach(([i,j],n)=>{
+   const a=V.pos[i],b=V.pos[j];const dot=Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2]));let th=Math.acos(dot);
+   // a straight (180°) angle needs a chosen perpendicular to draw its arc
+   let q=b.map((x,k)=>x-dot*a[k]);if(Math.hypot(...q)<.1){const h=Math.abs(a[2])<.9?[0,0,1]:[1,0,0],p=a[0]*h[0]+a[1]*h[1]+a[2]*h[2];q=h.map((x,k)=>x-p*a[k])}q=norm(q);
+   const at=(t,r)=>pr(rot(a.map((x,k)=>(x*Math.cos(t)+q[k]*Math.sin(t))*r))),r=.52+n*.14;
+   g.strokeStyle=g.fillStyle=n?'#5ee7df':'#ffb648';g.lineWidth=2.5;g.beginPath();for(let k=0;k<=30;k++){const p=at(th*k/30,r);k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke();
+   const p=at(th/2,r+.16),txt=Math.round(th/R*2)/2+'°';g.font=`bold ${w*.045}px system-ui`;g.textAlign='center';g.lineWidth=4;g.strokeStyle='#000c';g.strokeText(txt,p[0],p[1]);g.fillText(txt,p[0],p[1])});
+ };
+ return V;
+}
+const view=Viewer($('view'),true),qv=Viewer($('qview'),false);
+
+let cur=M[3],bn=4,be=0;
+function pick(m){cur=m;bn=m.n;be=m.e;view.set(m);
+ $('info').innerHTML=`<div class="shape">${m.name}</div><p>Example: <b>${m.f}</b> · AX${m.n>1?m.n:''}${m.e?'E'+(m.e>1?m.e:''):''}${m.n>4||m.n+m.e>4?' · advanced':''}</p>
+ <dl><dt>Bonded atoms</dt><dd>${m.n}</dd><dt>Lone pairs</dt><dd>${m.e}</dd><dt>Total groups</dt><dd>${m.n+m.e}</dd><dt>Electron arrangement</dt><dd>${FAMILY[m.n+m.e]}</dd><dt>Bond angle</dt><dd>${m.ang}</dd></dl><p>💡 ${m.fact}</p>`;
+ $('nN').textContent=bn;$('nE').textContent=be;
+ [...$('picker').children].forEach((b,i)=>b.classList.toggle('on',M[i]===m));}
+M.forEach(m=>{const b=document.createElement('button');b.textContent=m.f;b.onclick=()=>pick(m);$('picker').append(b)});
+$('builder').onclick=e=>{const k=e.target.dataset.k;if(!k)return;const d=+e.target.dataset.d,n=bn+(k==='n'?d:0),l=be+(k==='e'?d:0),m=M.find(x=>x.n===n&&x.e===l);
+ if(m){pick(m);$('msg').textContent='2 to 6 groups in total. Watch them push apart!'}else $('msg').textContent='This lab covers 2–6 total groups with at least 2 bonded atoms. Try another combination.'};
+for(const[id,k]of[['bAng','ang'],['bLp','lp']])$(id).onclick=e=>{show[k]=!show[k];e.target.classList.toggle('on',show[k])};
+$('bSpin').classList.toggle('on',spin);$('bSpin').onclick=e=>{spin=!spin;e.target.classList.toggle('on',spin)};
+let shakeTimers=[];
+$('bShake').onclick=()=>{view.shake();shakeTimers.forEach(clearTimeout);const b=$('bShake');b.textContent='💥 Shaking!';b.classList.add('on');
+ shakeTimers=[setTimeout(()=>b.textContent='↔️ Repelling…',1200),setTimeout(()=>{b.textContent='💥 Shake';b.classList.remove('on')},4000)];
+ $('view').scrollIntoView({block:'nearest',behavior:still?'auto':'smooth'})};
+
+const shapeQ=(i,opts)=>({q:'Name the molecular shape of this model. Purple clouds are lone pairs.',m:i,a:M[i].name,o:opts,w:`This is AX${M[i].n}${M[i].e?'E'+(M[i].e>1?M[i].e:''):''}, like ${M[i].f}: ${M[i].name.toLowerCase()}.`});
+const T=(q,a,o,w)=>({q,a,o:[a,...o],w});
+const BANK=[
+shapeQ(1,['Trigonal planar','Trigonal pyramidal','T-shaped','Tetrahedral']),
+shapeQ(3,['Tetrahedral','Square planar','Trigonal pyramidal','Seesaw']),
+shapeQ(4,['Trigonal pyramidal','Trigonal planar','Tetrahedral','T-shaped']),
+shapeQ(5,['Bent','Linear','Trigonal planar','T-shaped']),
+shapeQ(10,['Octahedral','Square pyramidal','Trigonal bipyramidal','Square planar']),
+T('What does VSEPR stand for?','Valence Shell Electron Pair Repulsion',['Valence Shell Electron Proton Reaction','Variable Shape of Electron Pair Rings','Valence Sphere Energy Pair Rotation'],'Electron pairs in the outer shell repel one another.'),
+T('What is the molecular shape of CH₄?','Tetrahedral',['Square planar','Trigonal pyramidal','Linear'],'Four bonds and no lone pairs.'),
+T('Why is the angle in H₂O smaller than 109.5°?','Lone pairs repel more strongly than bonding pairs',['Hydrogen atoms attract each other','Oxygen has no lone pairs','Water is a flat tetrahedron'],'Oxygen\'s two lone pairs squeeze the H–O–H angle to about 104.5°.'),
+T('How many electron groups surround carbon in CO₂?','2',['3','4','6'],'Each double bond counts as one group.'),
+T('NH₃ has 3 bonds and 1 lone pair. Its shape is…','Trigonal pyramidal',['Trigonal planar','Tetrahedral','Bent'],'The arrangement of groups is tetrahedral, but the shape names only the atoms.'),
+T('What is the bond angle in BF₃?','120°',['90°','109.5°','180°'],'Three groups spread evenly in a plane.'),
+T('Which molecule is linear?','CO₂',['H₂O','SO₂','NH₃'],'CO₂ has two groups and no lone pairs on carbon.'),
+T('A central atom has 2 bonded atoms and 2 lone pairs. What shape is it?','Bent',['Linear','Tetrahedral','Trigonal planar'],'This is AX2E2, like water.'),
+T('Which has the smallest bond angle?','H₂O',['CH₄','NH₃','BF₃'],'H₂O 104.5° < NH₃ 107° < CH₄ 109.5° < BF₃ 120°.'),
+T('Challenge: XeF₄ has 4 bonds and 2 lone pairs. Its shape is…','Square planar',['Tetrahedral','Seesaw','Octahedral'],'The two lone pairs sit on opposite sides.')];
+// Class quiz: the first option listed is the correct one (options are shuffled on screen).
+const CLASS=[
+T('What is the main idea of VSEPR theory?','Electron groups around an atom spread out to minimize repulsion',['Atoms share electrons to gain protons','Heavier atoms always sit in the center','All molecules are flat'],'Valence electron groups repel, so they stay as far apart as possible.'),
+T('How many electron groups surround nitrogen in NH₃?','4',['3','5','2'],'Three N–H bonds plus one lone pair make four groups.'),
+T('What is the molecular shape of BeCl₂?','Linear',['Bent','Trigonal planar','Tetrahedral'],'Beryllium has two bonds and no lone pairs, giving a 180° angle.'),
+T('What is the molecular shape of H₂S?','Bent',['Linear','Trigonal pyramidal','Tetrahedral'],'Sulfur has two bonds and two lone pairs.'),
+T('What is the molecular shape of PH₃?','Trigonal pyramidal',['Trigonal planar','T-shaped','Tetrahedral'],'Three bonds and one lone pair on phosphorus give a pyramid.'),
+T('What is the bond angle in CCl₄?','109.5°',['90°','120°','180°'],'Four bonds and no lone pairs on carbon form a tetrahedron.'),
+T('What is the shape around carbon in formaldehyde, CH₂O?','Trigonal planar',['Tetrahedral','Trigonal pyramidal','Bent'],'The C=O double bond counts as one group, so carbon has three groups.'),
+T('Which takes up the most space around a central atom?','A lone pair',['A single bond','A hydrogen nucleus','An inner-shell electron'],'A lone pair is held by only one nucleus, so it spreads out more.'),
+T('Which list is in order of increasing bond angle?','H₂O, NH₃, CH₄',['CH₄, NH₃, H₂O','NH₃, H₂O, CH₄','H₂O, CH₄, NH₃'],'The angles are about 104.5°, 107° and 109.5°. More lone pairs squeeze the angle.'),
+T('What is the shape of SF₆?','Octahedral',['Hexagonal','Trigonal bipyramidal','Square planar'],'Six bonds and no lone pairs point to the corners of an octahedron.')];
+const SETS={class:CLASS,shapes:BANK},mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+// Progress per quiz: ids = question order, ans = true/false for each answered, best = top score. Kept in this browser only.
+const KEY='vsepr-quiz-v1';let store={},set='class',qi=0;
+try{store=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}};
+const fresh=k=>store[k]={ids:(k==='class'?[...CLASS.keys()]:mix([...BANK.keys()]).slice(0,10)),ans:[],best:store[k]?.best??null};
+const score=()=>store[set].ans.filter(Boolean).length;
+function track(){const p=store[set];$('prog').value=p.ans.length;
+ $('dots').replaceChildren(...p.ids.map((_,i)=>{const d=document.createElement('i'),r=p.ans[i];d.textContent=r===undefined?i+1:r?'✓':'✗';d.className=r===undefined?'':r?'right':'wrong';if(i===qi&&qi<10)d.classList.add('now');return d}));
+ $('stats').textContent=`${p.ans.length*10}% complete · Score ${score()} / ${p.ans.length}${p.best===null?'':` · Best ${p.best} / 10`}`;
+ [...$('sets').children].forEach(b=>b.classList.toggle('on',b.dataset.s===set))}
+function open_(k){set=k;if(!store[k])fresh(k);qi=store[k].ans.length;qi<10?ask():finish()}
+function ask(){const q=SETS[set][store[set].ids[qi]];$('why').textContent='';$('next').hidden=true;track();
+ $('qhead').textContent=`Question ${qi+1} of 10`;$('qtext').textContent=q.q;
+ $('qimg').hidden=q.m===undefined;if(q.m!==undefined){qv.set(M[q.m]);qv.pos=[...M[q.m].b,...M[q.m].l]}
+ $('opts').replaceChildren(...mix(q.o).map(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>{
+  const ok=o===q.a,p=store[set];p.ans[qi]=ok;if(p.ans.length===10)p.best=Math.max(p.best??0,score());save();
+  [...$('opts').children].forEach(x=>{x.disabled=true;if(x.textContent===q.a)x.classList.add('right')});if(!ok)b.classList.add('wrong');
+  $('why').textContent=(ok?'✅ Correct! ':'❌ Not quite. ')+q.w;track();$('next').textContent=qi<9?'Next ➜':'See results';$('next').hidden=false};return b}))}
+function finish(){qi=10;track();const n=score();$('qimg').hidden=true;$('opts').replaceChildren();$('qhead').textContent='Finished!';
+ $('qtext').textContent=`You scored ${n} / 10 ${n>=9?'🏆':n>=7?'🌟':'🔬'}`;$('why').textContent=n>=7?'Great work.':'Revisit Explore and Build, then try again.';$('next').textContent='Try again';$('next').hidden=false}
+const restart=()=>{fresh(set);save();open_(set)};
+$('next').onclick=()=>{if(qi>=10)return restart();if(++qi<10)ask();else finish()};
+$('reset').onclick=restart;
+$('sets').onclick=e=>{const k=e.target.dataset.s;if(k)open_(k)};
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;[...$('tabs').children].forEach(b=>b.classList.toggle('on',b===e.target));
+ $('quiz').hidden=t!=='quiz';$('lab').hidden=t==='quiz';$('picker').hidden=t!=='explore';$('builder').hidden=t!=='build';if(t==='quiz')open_(set)};
+pick(M[3]);view.pos=[...M[3].b];
+(function loop(){view.draw();if(!$('qimg').hidden)qv.draw();requestAnimationFrame(loop)})();
+
+})();
+
+$('tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;[...$('tabs').children].forEach(b=>b.classList.toggle('on',b===e.target));['gas','stoich','bond','bal','equil','titr','rates','trend','vsepr'].forEach(i=>$(i).hidden=i!==t)};
+</script>
+</body>
+</html>
